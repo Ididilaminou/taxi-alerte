@@ -6,4 +6,8 @@ services:
     healthCheckPath: /health
     envVars:
       - key: CONTACT_EMAIL
+<<<<<<< HEAD
         value: souleymanoulaminou38@gmail.com
+=======
+        value: souleymanoulaminou38@gmail.com
+>>>>>>> 0e7c55a2e321f7d1bf676eb8ee922403d667b1e7
