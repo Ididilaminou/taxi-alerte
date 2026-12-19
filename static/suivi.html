@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a7f4b">
+<title>Suivi du trajet</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif}
+  #bar{padding:12px 16px;background:#1a7f4b;color:#fff;font-size:15px;height:52px;display:flex;align-items:center}
+  #bar.alerte{background:#c62828;font-weight:700;animation:clignote 1s infinite}
+  @keyframes clignote{50%{background:#8e1b1b}}
+  #map{height:calc(100vh - 52px - 30px)}
+  #age{height:30px;line-height:30px;text-align:center;font-size:13px;background:#f1f1ec;color:#555}
+  #age.vieux{background:#fff3cd;color:#7a5b00}
+</style>
+</head>
+<body>
+<div id="bar">Connexion…</div>
+<div id="map"></div>
+<div id="age">En attente de la position…</div>
+<script>
+const id = location.pathname.split("/").pop();
+const map = L.map("map").setView([3.848, 11.502], 13);
+const couche = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO"}).addTo(map);
+couche.on("tileerror", e => {
+  const img = e.tile;
+  if ((img._essais = (img._essais || 0) + 1) <= 3)
+    setTimeout(() => { img.src = img.src.split("?")[0] + "?r=" + img._essais; }, 1500 * img._essais);
+});
+
+const bar = document.getElementById("bar"), age = document.getElementById("age");
+const MSG = {
+  arret: "⚠️ Le taxi est à l'arrêt depuis plus de 5 min",
+  signal: "⚠️ Plus de signal du téléphone depuis 5 min",
+  sos: "🆘 SOS déclenché ! Appelle la personne ou la police (117)",
+  deviation: "⚠️ Le taxi s'écarte de l'itinéraire prévu"
+};
+let marker = null, destMarker = null, routeLayer = null, premier = true;
+let ws, essais = 0, termine = false, derniereMaj = null, alerteAvant = null;
+
+function connecter() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + id);
+  ws.onopen = () => { essais = 0; };
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type === "inconnu") return fermer("Trajet introuvable ou déjà terminé");
+    if (d.type === "route") {
+      if (routeLayer) map.removeLayer(routeLayer);
+      if (destMarker) map.removeLayer(destMarker);
+      routeLayer = L.polyline(d.points, {color: "#1a7f4b", weight: 5, opacity: .7}).addTo(map);
+      destMarker = L.circleMarker(d.points[d.points.length - 1], {radius: 8, color: "#c62828", fillOpacity: 1}).addTo(map);
+      return;
+    }
+    if (d.fini) { if (marker) map.removeLayer(marker); return fermer("✔ Arrivé à destination. Suivi terminé."); }
+
+    bar.className = d.alerte ? "alerte" : "";
+    bar.textContent = d.alerte ? MSG[d.alerte]
+      : `Taxi ${d.plaque} → ${d.destination}` + (d.reste != null ? ` · à ${(d.reste / 1000).toFixed(1)} km` : "");
+    document.title = d.alerte ? "⚠️ ALERTE trajet" : "Suivi du trajet";
+    if (d.alerte && d.alerte !== alerteAvant && navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+    alerteAvant = d.alerte;
+
+    if (d.pos) {
+      derniereMaj = d.pos.ts * 1000;
+      const ll = [d.pos.lat, d.pos.lng];
+      marker ? marker.setLatLng(ll) : (marker = L.marker(ll).addTo(map));
+      premier ? (map.setView(ll, 16), premier = false) : map.panTo(ll);
+    }
+  };
+  ws.onclose = () => { if (!termine) setTimeout(connecter, Math.min(1000 * 2 ** essais++, 15000)); };
+}
+
+function fermer(texte) {
+  termine = true;
+  bar.className = "";
+  bar.textContent = texte;
+  age.textContent = "";
+  document.title = "Suivi terminé";
+  if (ws) ws.close();
+}
+
+setInterval(() => { if (ws && ws.readyState === 1) ws.send("ping"); }, 25000);
+setInterval(() => {
+  if (termine || !derniereMaj) return;
+  const s = Math.max(0, Math.round((Date.now() - derniereMaj) / 1000));
+  age.textContent = s < 60 ? `Dernière position il y a ${s} s` : `Dernière position il y a ${Math.round(s / 60)} min`;
+  age.className = s > 60 ? "vieux" : "";
+}, 1000);
+
+connecter();
+</script>
+</body>
+</html>

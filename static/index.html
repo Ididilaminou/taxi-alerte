@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a7f4b">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<title>Taxi Alerte</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;max-width:440px;margin:0 auto;padding:18px;background:#f4f4ef;color:#222}
+  h1{font-size:24px;margin:6px 0 2px}
+  .sous{color:#666;font-size:14px;margin:0 0 16px}
+  input,button{width:100%;padding:15px;margin:6px 0;font-size:16px;border-radius:12px;border:1px solid #c9c9c0;font-family:inherit}
+  button{background:#1a7f4b;color:#fff;border:0;font-weight:600}
+  button.gris{background:#555}
+  #sos{background:#c62828;font-size:22px;padding:26px 10px;margin:22px 0 10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  #sos small{display:block;font-size:13px;font-weight:400;opacity:.85;margin-top:4px}
+  #sos.hold{filter:brightness(.7);transform:scale(.98)}
+  #statut{font-size:14px;color:#555;background:#fff;border-radius:10px;padding:10px 12px}
+  #trajet{display:none}
+  .aide{font-size:12px;color:#777;margin-top:2px}
+</style>
+</head>
+<body>
+<h1>🚕 Taxi Alerte</h1>
+<p class="sous">Un proche suit ton trajet en direct.</p>
+
+<div id="form">
+  <input id="plaque" placeholder="Plaque du taxi (ex : LT 124 BF)" autocapitalize="characters" maxlength="20">
+  <input id="dest" placeholder="Où tu vas ? (ex : Bastos)" maxlength="80">
+  <input id="proche" type="tel" inputmode="tel" placeholder="Numéro de ton proche (6XX XX XX XX)">
+  <p class="aide">Le numéro sert à l'envoi WhatsApp et au SMS d'urgence. Il n'est jamais enregistré sur le serveur.</p>
+  <button onclick="demarrer()">Démarrer le trajet</button>
+</div>
+
+<div id="trajet">
+  <p id="statut">Trajet en cours…</p>
+  <button onclick="partager()">Renvoyer le lien à mon proche</button>
+  <button id="sos">🆘 SOS<small>maintiens 2 secondes</small></button>
+  <button class="gris" onclick="arrivee()">Je suis arrivé</button>
+</div>
+
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+let id, cle, watchId, queue = [], derniere = null, dernierEnvoi = 0, lien = "", wl = null, envoiEnCours = false;
+const $ = i => document.getElementById(i);
+const v = i => $(i).value.trim();
+const maj = t => $("statut").textContent = t;
+const entetes = () => ({"Content-Type": "application/json", "X-Cle": cle});
+
+function numero(brut) {
+  const n = brut.replace(/\D/g, "");
+  if (!n) return "";
+  if (n.length === 9) return "237" + n;
+  return n;
+}
+
+async function demarrer() {
+  const plaque = v("plaque"), dest = v("dest"), proche = v("proche");
+  if (!plaque || !dest) return alert("Remplis la plaque et la destination");
+  try {
+    const r = await fetch("/trip", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({plaque, destination: dest})});
+    if (r.status === 429) return alert("Trop de trajets créés, réessaie dans un moment.");
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    id = j.id; cle = j.cle;
+  } catch {
+    return alert("Pas de réseau pour démarrer. Réessaie quand tu captes.");
+  }
+  localStorage.setItem("trajet", JSON.stringify({id, cle, plaque, dest, proche}));
+  localStorage.setItem("proche", proche);
+  lancer();
+  partager();
+}
+
+function lancer() {
+  lien = location.origin + "/suivi/" + id;
+  $("form").style.display = "none";
+  $("trajet").style.display = "block";
+  watchId = navigator.geolocation.watchPosition(onPos, err => {
+    const m = {1: "permission refusée, autorise la localisation", 2: "position indisponible", 3: "délai dépassé"};
+    maj("GPS : " + (m[err.code] || err.message));
+  }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 20000});
+  garderEcran();
+}
+
+async function garderEcran() {
+  try { wl = await navigator.wakeLock.request("screen"); } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (id && document.visibilityState === "visible") garderEcran();
+});
+
+function onPos(p) {
+  derniere = {lat: p.coords.latitude, lng: p.coords.longitude};
+  const now = Date.now();
+  if (now - dernierEnvoi < 8000) return;
+  dernierEnvoi = now;
+  queue.push({...derniere, ts: now / 1000});
+  if (queue.length > 200) queue.shift();
+  flush();
+}
+
+async function flush() {
+  if (envoiEnCours) return;
+  envoiEnCours = true;
+  try {
+    while (queue.length) {
+      let r;
+      try {
+        r = await fetch(`/trip/${id}/pos`, {method: "POST", headers: entetes(), body: JSON.stringify(queue[0])});
+      } catch {
+        maj(`Pas de réseau, ${queue.length} point(s) en attente`);
+        return;
+      }
+      if (r.status === 404 || r.status === 403) { localStorage.removeItem("trajet"); location.reload(); return; }
+      if (!r.ok) { maj("Erreur serveur, nouvel essai…"); return; }
+      queue.shift();
+      const j = await r.json();
+      if (j.arrive) { finLocal("Tu es arrivé à destination. Trajet terminé ✔"); return; }
+      maj("Position envoyée ✔");
+    }
+  } finally {
+    envoiEnCours = false;
+  }
+}
+window.addEventListener("online", flush);
+
+function partager() {
+  const msg = `Je prends le taxi ${v("plaque")} vers ${v("dest")}. Suis mon trajet ici : ${lien}`;
+  const n = numero(v("proche"));
+  window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+// SOS : appui long de 2 secondes
+let tSos = null;
+const bs = $("sos");
+bs.addEventListener("pointerdown", () => { bs.classList.add("hold"); tSos = setTimeout(sos, 2000); });
+["pointerup", "pointerleave", "pointercancel"].forEach(e =>
+  bs.addEventListener(e, () => { clearTimeout(tSos); bs.classList.remove("hold"); }));
+bs.addEventListener("contextmenu", e => e.preventDefault());
+
+function sos() {
+  bs.classList.remove("hold");
+  if (navigator.vibrate) navigator.vibrate(200);
+  fetch(`/trip/${id}/sos`, {method: "POST", headers: entetes(), keepalive: true}).catch(() => {});
+  maj("SOS envoyé à ton proche");
+  const pos = derniere ? `https://maps.google.com/?q=${derniere.lat},${derniere.lng}` : "position inconnue";
+  const msg = `SOS ! Je suis en danger dans le taxi ${v("plaque")}. Ma position : ${pos}`;
+  const n = numero(v("proche"));
+  location.href = `sms:${n ? "+" + n : ""}?body=${encodeURIComponent(msg)}`;
+}
+
+function finLocal(texte) {
+  navigator.geolocation.clearWatch(watchId);
+  if (wl) wl.release().catch(() => {});
+  localStorage.removeItem("trajet");
+  queue = [];
+  $("trajet").innerHTML = `<p id="statut">${texte}</p><button onclick="location.reload()">Nouveau trajet</button>`;
+}
+
+async function arrivee() {
+  await fetch(`/trip/${id}/fin`, {method: "POST", headers: entetes()}).catch(() => {});
+  finLocal("Trajet terminé. Ta position a été effacée ✔");
+}
+
+// reprise après rechargement
+(function reprendre() {
+  $("proche").value = localStorage.getItem("proche") || "";
+  const s = JSON.parse(localStorage.getItem("trajet") || "null");
+  if (!s) return;
+  id = s.id; cle = s.cle;
+  $("plaque").value = s.plaque; $("dest").value = s.dest; $("proche").value = s.proche;
+  lancer();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: taxi-alerte
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: CONTACT_EMAIL
+        value: ton-email@exemple.com
