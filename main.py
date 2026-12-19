@@ -35,10 +35,10 @@ VAPID_PUB = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_MAIL = "mailto:" + CONTACT
 PUSH_HOTES = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
 TEXTES = {
-    "arret": "le taxi est à l'arrêt depuis plus de 5 min",
-    "signal": "plus de signal du téléphone depuis 5 min",
-    "sos": "SOS déclenché, appelle la personne tout de suite",
-    "deviation": "le taxi s'écarte de l'itinéraire prévu",
+    "arret": "le taxi est à l'arrêt depuis 5 min. Appelle pour vérifier.",
+    "signal": "plus de nouvelles depuis 5 min. Essaie de l'appeler.",
+    "sos": "SOS ! La personne demande de l'aide. Appelle-la maintenant.",
+    "deviation": "le taxi change d'itinéraire. Appelle pour vérifier.",
 }
 
 trips: dict[str, dict] = {}

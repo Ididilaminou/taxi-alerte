@@ -3,99 +3,247 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a7f4b">
+<meta name="theme-color" content="#FFC62B">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <title>Taxi Alerte</title>
 <style>
-  *{box-sizing:border-box}
-  body{font-family:system-ui,sans-serif;max-width:440px;margin:0 auto;padding:18px;background:#f4f4ef;color:#222}
-  h1{font-size:24px;margin:6px 0 2px}
-  .sous{color:#666;font-size:14px;margin:0 0 16px}
-  input,button{width:100%;padding:15px;margin:6px 0;font-size:16px;border-radius:12px;border:1px solid #c9c9c0;font-family:inherit}
-  button{background:#1a7f4b;color:#fff;border:0;font-weight:600}
-  button.gris{background:#555}
-  #sos{background:#c62828;font-size:22px;padding:26px 10px;margin:22px 0 10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-  #sos small{display:block;font-size:13px;font-weight:400;opacity:.85;margin-top:4px}
-  #sos.hold{filter:brightness(.7);transform:scale(.98)}
-  #statut{font-size:14px;color:#555;background:#fff;border-radius:10px;padding:10px 12px}
-  #trajet{display:none}
-  .aide{font-size:12px;color:#777;margin-top:2px}
+:root{--jaune:#FFC62B;--nuit:#1D2140;--gris:#5B5F7A;--vert:#00875A;--rouge:#D62839;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--jaune);color:var(--nuit);padding-bottom:env(safe-area-inset-bottom)}
+.damier{height:14px;margin-top:env(safe-area-inset-top);background:repeating-conic-gradient(var(--nuit) 0 25%,var(--jaune) 0 50%) 0 0/14px 14px}
+.page{max-width:460px;margin:0 auto;padding:20px 20px 40px}
+.lampe{display:inline-block;background:#fff;border-radius:10px 10px 4px 4px;padding:6px 16px;font-weight:800;font-size:15px;box-shadow:0 0 0 3px var(--nuit),0 0 26px 6px rgba(255,255,255,.75);animation:allume .8s var(--ease) both}
+@keyframes allume{from{opacity:0;box-shadow:0 0 0 3px var(--nuit)}}
+h1{font-size:clamp(30px,9vw,40px);line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:24px 0 10px}
+h2{font-size:24px;margin:0 0 6px;font-weight:800}
+.chapeau{margin:0 0 4px;font-size:16px;line-height:1.4;color:rgba(29,33,64,.85)}
+.gris{color:rgba(29,33,64,.78)}
+.centre-t{text-align:center}
+
+.vue{display:none}
+.vue.on{display:block;animation:entre .45s var(--ease) both}
+@keyframes entre{from{opacity:0;transform:translateY(16px)}}
+
+label{display:block;font-size:14px;font-weight:700;margin:18px 0 6px}
+.saisie{width:100%;background:#fff;border:3px solid var(--nuit);border-radius:12px;padding:14px;font:600 17px system-ui,sans-serif;color:var(--nuit);outline:none;transition:box-shadow .2s}
+.saisie:focus,.plaque:focus-within{box-shadow:0 0 0 5px rgba(29,33,64,.22)}
+.plaque{display:flex;background:#fff;border:3px solid var(--nuit);border-radius:12px;overflow:hidden;transition:box-shadow .2s}
+.plaque i{background:var(--nuit);color:#fff;font-style:normal;font-weight:800;font-size:12px;display:grid;place-items:center;padding:0 10px}
+.plaque input{border:0;outline:0;background:transparent;width:100%;padding:12px;font:800 24px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--nuit)}
+.plaque input::placeholder{color:#b9bbc9}
+.plaque.lecture{display:inline-flex;border-width:2px;border-radius:8px}
+.plaque.lecture b{padding:6px 10px;font-size:18px;letter-spacing:.1em}
+.aide{font-size:13px;margin:6px 0 0;color:rgba(29,33,64,.75)}
+.secoue{animation:secoue .4s}
+@keyframes secoue{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:17px;font:700 17px system-ui,sans-serif;cursor:pointer;text-align:center;text-decoration:none;margin-top:16px;transition:transform .12s var(--ease),box-shadow .12s}
+.btn-nuit{background:var(--nuit);color:var(--jaune);box-shadow:0 5px 0 #0c0f26}
+.btn-nuit:active{transform:translateY(4px);box-shadow:0 1px 0 #0c0f26}
+.btn-nuit:disabled{opacity:.7}
+.btn-clair{background:#fff;color:var(--nuit);border:3px solid var(--nuit)}
+.btn-clair:active{transform:scale(.97)}
+.btn-fantome{background:transparent;color:var(--nuit);text-decoration:underline;padding:12px}
+
+.radar{position:relative;width:150px;height:150px;margin:10px auto 14px;display:grid;place-items:center}
+.onde{position:absolute;inset:0;border-radius:50%;border:3px solid var(--vert);opacity:0;animation:onde 2.8s var(--ease) infinite}
+.onde:nth-child(2){animation-delay:.9s}.onde:nth-child(3){animation-delay:1.8s}
+@keyframes onde{from{transform:scale(.35);opacity:.9}to{transform:scale(1);opacity:0}}
+.coeur{width:68px;height:68px;border-radius:50%;background:var(--nuit);display:grid;place-items:center;z-index:1;transition:background .5s}
+.radar[data-mode=ok] .coeur{background:var(--vert)}
+.radar[data-mode=attente] .onde{border-color:#8a5a00;animation-duration:4.5s}
+.radar[data-mode=erreur] .coeur{background:var(--rouge)}
+.radar[data-mode=erreur] .onde{animation:none}
+
+.fiche{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--nuit);border-radius:16px;padding:12px 14px;margin:22px 0 26px}
+.fiche b{display:block;font-size:17px;line-height:1.2}
+.fiche small{display:block;color:var(--gris);font-size:13px;margin-top:2px}
+
+#sos{position:relative;display:grid;place-content:center;width:152px;height:152px;margin:0 auto 22px;border:0;border-radius:50%;background:var(--rouge);color:#fff;font:800 36px system-ui,sans-serif;box-shadow:0 7px 0 #8f1523;transition:transform .25s var(--ease),background .3s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;text-align:center}
+#sos small{display:block;font:500 12px system-ui,sans-serif;margin-top:2px}
+#sos svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#sos .fond{fill:none;stroke:rgba(255,255,255,.3);stroke-width:6}
+#sos .prog{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-dasharray:339.3;stroke-dashoffset:339.3;transition:stroke-dashoffset .25s}
+#sos.hold{transform:scale(1.07)}
+#sos.hold .prog{stroke-dashoffset:0;transition:stroke-dashoffset 2s linear}
+#sos.envoye{background:#8f1523}
+
+.voile{position:fixed;inset:0;z-index:50;background:rgba(29,33,64,.6);display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s}
+.voile.on{opacity:1;pointer-events:auto}
+.feuille{background:#fff;width:100%;max-width:460px;margin:0 auto;border-radius:24px 24px 0 0;padding:26px 20px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .4s var(--ease)}
+.voile.on .feuille{transform:none}
+.feuille p{margin:0;color:var(--gris)}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:60;transform:translate(-50%,30px);background:var(--nuit);color:#fff;padding:13px 18px;border-radius:14px;font-size:15px;font-weight:600;text-align:center;width:max-content;max-width:90%;opacity:0;pointer-events:none;transition:.35s var(--ease)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.coche{display:block;margin:28px auto 14px;color:var(--nuit)}
+.coche circle{stroke-dasharray:151;stroke-dashoffset:151;animation:trace .6s .1s forwards}
+.coche path{stroke-dasharray:40;stroke-dashoffset:40;animation:trace .4s .6s forwards}
+@keyframes trace{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.coche circle,.coche path{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
-<h1>🚕 Taxi Alerte</h1>
-<p class="sous">Un proche suit ton trajet en direct.</p>
+<div class="damier"></div>
+<main class="page">
+  <div class="lampe">Taxi Alerte</div>
 
-<div id="form">
-  <input id="plaque" placeholder="Plaque du taxi (ex : LT 124 BF)" autocapitalize="characters" maxlength="20">
-  <input id="dest" placeholder="Où tu vas ? (ex : Bastos)" maxlength="80">
-  <input id="proche" type="tel" inputmode="tel" placeholder="Numéro de ton proche (6XX XX XX XX)">
-  <p class="aide">Le numéro sert à l'envoi WhatsApp et au SMS d'urgence. Il n'est jamais enregistré sur le serveur.</p>
-  <button onclick="demarrer()">Démarrer le trajet</button>
-</div>
+  <section class="vue on" id="depart">
+    <h1>Ton proche te suit pendant le trajet.</h1>
+    <p class="chapeau">Avant de monter, note la plaque du taxi et ta destination.</p>
 
-<div id="trajet">
-  <p id="statut">Trajet en cours…</p>
-  <button onclick="partager()">Renvoyer le lien à mon proche</button>
-  <button id="sos">🆘 SOS<small>maintiens 2 secondes</small></button>
-  <button class="gris" onclick="arrivee()">Je suis arrivé</button>
+    <label for="plaque">Plaque du taxi</label>
+    <span class="plaque"><i>CM</i><input id="plaque" placeholder="LT 124 BF" autocapitalize="characters" autocomplete="off" maxlength="20"></span>
+
+    <label for="dest">Où tu vas ?</label>
+    <input class="saisie" id="dest" placeholder="Ex : Bastos, Mvan, Mokolo" maxlength="80" autocomplete="off">
+
+    <label for="proche">Numéro de ton proche</label>
+    <input class="saisie" id="proche" type="tel" inputmode="tel" placeholder="6XX XX XX XX" autocomplete="off">
+    <p class="aide">Sert à l'envoi WhatsApp et au SMS d'urgence. Il n'est pas enregistré sur le serveur.</p>
+
+    <button class="btn btn-nuit" id="go">Démarrer le trajet</button>
+    <p class="aide centre-t" style="margin-top:14px">Ta position n'est partagée que pendant le trajet. Elle est effacée à l'arrivée.</p>
+  </section>
+
+  <section class="vue" id="route">
+    <div class="radar" id="radar" data-mode="attente">
+      <span class="onde"></span><span class="onde"></span><span class="onde"></span>
+      <div class="coeur"><svg viewBox="0 0 24 24" width="34" height="34" fill="#FFC62B"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v5h-2v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-5a1 1 0 0 1 1-1h1zm2.1 0h9.8l-1-3H8.1l-1 3zM6.5 13.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm11 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></div>
+    </div>
+    <h2 class="centre-t" id="titre">Ton proche te suit</h2>
+    <p class="centre-t gris" id="sous" style="min-height:44px">Recherche de ta position…</p>
+
+    <div class="fiche">
+      <span class="plaque lecture"><i>CM</i><b id="fPlaque"></b></span>
+      <div><b id="fDest"></b><small id="fTemps"></small></div>
+    </div>
+
+    <button id="sos" aria-label="Alerter mon proche. Maintiens 2 secondes.">
+      <svg viewBox="0 0 120 120"><circle class="fond" cx="60" cy="60" r="54"/><circle class="prog" cx="60" cy="60" r="54"/></svg>
+      SOS<small id="sosTxt">Maintiens 2 s</small>
+    </button>
+
+    <button class="btn btn-clair" id="btnPartage" style="margin-top:0">Renvoyer le lien à mon proche</button>
+    <button class="btn btn-fantome" id="btnFin">Je suis arrivé</button>
+  </section>
+
+  <section class="vue" id="fin">
+    <svg class="coche" viewBox="0 0 52 52" width="72" height="72"><circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 27l8 8 16-17" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h2 class="centre-t" id="finTitre"></h2>
+    <p class="centre-t chapeau" id="finTexte"></p>
+    <button class="btn btn-nuit" onclick="location.reload()">Nouveau trajet</button>
+  </section>
+</main>
+
+<div class="voile" id="voile">
+  <div class="feuille">
+    <h2>Terminer le trajet ?</h2>
+    <p>Ton proche ne verra plus ta position.</p>
+    <button class="btn btn-nuit" id="oui">Terminer le trajet</button>
+    <button class="btn btn-fantome" id="non">Continuer le trajet</button>
+  </div>
 </div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
-let id, cle, watchId, queue = [], derniere = null, dernierEnvoi = 0, lien = "", wl = null, envoiEnCours = false;
 const $ = i => document.getElementById(i);
 const v = i => $(i).value.trim();
-const maj = t => $("statut").textContent = t;
+let id, cle, debut, watchId, tick, wl = null, lien = "";
+let queue = [], derniere = null, dernierEnvoi = 0, derniereOk = 0;
+let envoiEnCours = false, erreurGps = "", reseauKo = false, tSos = null, tToast = null;
 const entetes = () => ({"Content-Type": "application/json", "X-Cle": cle});
 
+function vue(nom) {
+  document.querySelectorAll(".vue").forEach(e => e.classList.toggle("on", e.id === nom));
+  window.scrollTo(0, 0);
+}
+function toast(t) {
+  const e = $("toast");
+  e.textContent = t; e.classList.add("on");
+  clearTimeout(tToast); tToast = setTimeout(() => e.classList.remove("on"), 3400);
+}
+function secouer(el) { el.classList.remove("secoue"); void el.offsetWidth; el.classList.add("secoue"); }
 function numero(brut) {
   const n = brut.replace(/\D/g, "");
-  if (!n) return "";
-  if (n.length === 9) return "237" + n;
-  return n;
+  return !n ? "" : n.length === 9 ? "237" + n : n;
 }
 
 async function demarrer() {
   const plaque = v("plaque"), dest = v("dest"), proche = v("proche");
-  if (!plaque || !dest) return alert("Remplis la plaque et la destination");
+  if (!plaque) { secouer($("plaque").parentElement); $("plaque").focus(); return toast("Indique la plaque du taxi pour démarrer."); }
+  if (!dest) { secouer($("dest")); $("dest").focus(); return toast("Indique ta destination pour démarrer."); }
+  const b = $("go");
+  b.disabled = true; b.textContent = "Démarrage…";
   try {
     const r = await fetch("/trip", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({plaque, destination: dest})});
-    if (r.status === 429) return alert("Trop de trajets créés, réessaie dans un moment.");
+    if (r.status === 429) throw "429";
     if (!r.ok) throw 0;
     const j = await r.json();
     id = j.id; cle = j.cle;
-  } catch {
-    return alert("Pas de réseau pour démarrer. Réessaie quand tu captes.");
+  } catch (e) {
+    b.disabled = false; b.textContent = "Démarrer le trajet";
+    return toast(e === "429" ? "Trop de trajets créés en peu de temps. Réessaie dans une heure."
+                             : "Pas de réseau. Connecte-toi à internet, puis réessaie.");
   }
-  localStorage.setItem("trajet", JSON.stringify({id, cle, plaque, dest, proche}));
+  debut = Date.now();
+  localStorage.setItem("trajet", JSON.stringify({id, cle, plaque, dest, proche, debut}));
   localStorage.setItem("proche", proche);
-  lancer();
+  lancer(plaque, dest);
   partager();
 }
 
-function lancer() {
+function lancer(plaque, dest) {
   lien = location.origin + "/suivi/" + id;
-  $("form").style.display = "none";
-  $("trajet").style.display = "block";
+  $("fPlaque").textContent = plaque.toUpperCase();
+  $("fDest").textContent = "→ " + dest;
   watchId = navigator.geolocation.watchPosition(onPos, err => {
-    const m = {1: "permission refusée, autorise la localisation", 2: "position indisponible", 3: "délai dépassé"};
-    maj("GPS : " + (m[err.code] || err.message));
+    const m = {
+      1: "Autorise la localisation dans les réglages du navigateur, puis recharge la page. Sans elle, ton proche ne peut pas te suivre.",
+      2: "Ton téléphone ne trouve pas ta position. Vérifie que le GPS est activé.",
+      3: "Le GPS met trop de temps à répondre. Vérifie que la localisation est activée."
+    };
+    erreurGps = m[err.code] || "Le GPS ne répond pas.";
+    rafraichir();
   }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 20000});
   garderEcran();
+  tick = setInterval(rafraichir, 1000);
+  rafraichir();
+  vue("route");
 }
 
-async function garderEcran() {
-  try { wl = await navigator.wakeLock.request("screen"); } catch {}
+function rafraichir() {
+  let mode = "attente", titre = "Ton proche te suit", texte = "Recherche de ta position…";
+  if (erreurGps) { mode = "erreur"; titre = "Localisation bloquée"; texte = erreurGps; }
+  else if (reseauKo) {
+    const n = queue.length;
+    titre = "Hors connexion";
+    texte = `${n} position${n > 1 ? "s" : ""} gardée${n > 1 ? "s" : ""}. Envoi dès que tu captes.`;
+  } else if (derniereOk) {
+    mode = "ok";
+    const s = Math.round((Date.now() - derniereOk) / 1000);
+    texte = s < 5 ? "Position envoyée à l'instant" : `Dernière position envoyée il y a ${s} s`;
+  }
+  $("radar").dataset.mode = mode;
+  $("titre").textContent = titre;
+  $("sous").textContent = texte;
+  const m = Math.floor((Date.now() - debut) / 60000);
+  $("fTemps").textContent = m < 1 ? "En route depuis moins d'une minute" : `En route depuis ${m} min`;
 }
+
+async function garderEcran() { try { wl = await navigator.wakeLock.request("screen"); } catch {} }
 document.addEventListener("visibilitychange", () => {
   if (id && document.visibilityState === "visible") garderEcran();
 });
 
 function onPos(p) {
+  erreurGps = "";
   derniere = {lat: p.coords.latitude, lng: p.coords.longitude};
   const now = Date.now();
   if (now - dernierEnvoi < 8000) return;
@@ -106,66 +254,71 @@ function onPos(p) {
 }
 
 async function flush() {
-  if (envoiEnCours) return;
+  if (envoiEnCours || !id) return;
   envoiEnCours = true;
   try {
     while (queue.length) {
       let r;
       try {
         r = await fetch(`/trip/${id}/pos`, {method: "POST", headers: entetes(), body: JSON.stringify(queue[0])});
-      } catch {
-        maj(`Pas de réseau, ${queue.length} point(s) en attente`);
-        return;
-      }
+      } catch { reseauKo = true; rafraichir(); return; }
       if (r.status === 404 || r.status === 403) { localStorage.removeItem("trajet"); location.reload(); return; }
-      if (!r.ok) { maj("Erreur serveur, nouvel essai…"); return; }
+      if (!r.ok) return;
+      reseauKo = false; derniereOk = Date.now();
       queue.shift();
       const j = await r.json();
-      if (j.arrive) { finLocal("Tu es arrivé à destination. Trajet terminé ✔"); return; }
-      maj("Position envoyée ✔");
+      if (j.arrive) return finLocal("Tu es arrivé", "Le trajet s'est terminé tout seul à destination. Ta position est effacée.");
+      rafraichir();
     }
-  } finally {
-    envoiEnCours = false;
-  }
+  } finally { envoiEnCours = false; }
 }
 window.addEventListener("online", flush);
 
 function partager() {
-  const msg = `Je prends le taxi ${v("plaque")} vers ${v("dest")}. Suis mon trajet ici : ${lien}`;
-  const n = numero(v("proche"));
-  window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, "_blank");
+  const msg = `Je prends le taxi ${v("plaque") || $("fPlaque").textContent} vers ${v("dest") || $("fDest").textContent.replace("→ ", "")}. Suis mon trajet en direct : ${lien}`;
+  window.open(`https://wa.me/${numero(v("proche"))}?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
 // SOS : appui long de 2 secondes
-let tSos = null;
 const bs = $("sos");
-bs.addEventListener("pointerdown", () => { bs.classList.add("hold"); tSos = setTimeout(sos, 2000); });
+bs.addEventListener("pointerdown", () => { bs.classList.add("hold"); tSos = setTimeout(declencherSos, 2000); });
 ["pointerup", "pointerleave", "pointercancel"].forEach(e =>
   bs.addEventListener(e, () => { clearTimeout(tSos); bs.classList.remove("hold"); }));
 bs.addEventListener("contextmenu", e => e.preventDefault());
 
-function sos() {
-  bs.classList.remove("hold");
-  if (navigator.vibrate) navigator.vibrate(200);
+function declencherSos() {
+  bs.classList.remove("hold"); bs.classList.add("envoye");
+  $("sosTxt").textContent = "Alerte envoyée";
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   fetch(`/trip/${id}/sos`, {method: "POST", headers: entetes(), keepalive: true}).catch(() => {});
-  maj("SOS envoyé à ton proche");
+  toast("Alerte envoyée. Ton proche est prévenu.");
+  setTimeout(() => { bs.classList.remove("envoye"); $("sosTxt").textContent = "Maintiens 2 s"; }, 5000);
   const pos = derniere ? `https://maps.google.com/?q=${derniere.lat},${derniere.lng}` : "position inconnue";
-  const msg = `SOS ! Je suis en danger dans le taxi ${v("plaque")}. Ma position : ${pos}`;
+  const msg = `SOS ! Je suis en danger dans le taxi ${$("fPlaque").textContent}. Ma position : ${pos}`;
   const n = numero(v("proche"));
-  location.href = `sms:${n ? "+" + n : ""}?body=${encodeURIComponent(msg)}`;
+  setTimeout(() => { location.href = `sms:${n ? "+" + n : ""}?body=${encodeURIComponent(msg)}`; }, 500);
 }
 
-function finLocal(texte) {
+// fin de trajet
+$("btnFin").onclick = () => $("voile").classList.add("on");
+$("non").onclick = () => $("voile").classList.remove("on");
+$("oui").onclick = async () => {
+  $("voile").classList.remove("on");
+  await fetch(`/trip/${id}/fin`, {method: "POST", headers: entetes()}).catch(() => {});
+  finLocal("Bien arrivé", "Le trajet est terminé. Ta position est effacée et ton proche ne te suit plus.");
+};
+$("btnPartage").onclick = partager;
+$("go").onclick = demarrer;
+
+function finLocal(titre, texte) {
   navigator.geolocation.clearWatch(watchId);
+  clearInterval(tick);
   if (wl) wl.release().catch(() => {});
   localStorage.removeItem("trajet");
-  queue = [];
-  $("trajet").innerHTML = `<p id="statut">${texte}</p><button onclick="location.reload()">Nouveau trajet</button>`;
-}
-
-async function arrivee() {
-  await fetch(`/trip/${id}/fin`, {method: "POST", headers: entetes()}).catch(() => {});
-  finLocal("Trajet terminé. Ta position a été effacée ✔");
+  queue = []; id = null;
+  $("finTitre").textContent = titre;
+  $("finTexte").textContent = texte;
+  vue("fin");
 }
 
 // reprise après rechargement
@@ -173,9 +326,9 @@ async function arrivee() {
   $("proche").value = localStorage.getItem("proche") || "";
   const s = JSON.parse(localStorage.getItem("trajet") || "null");
   if (!s) return;
-  id = s.id; cle = s.cle;
+  id = s.id; cle = s.cle; debut = s.debut || Date.now();
   $("plaque").value = s.plaque; $("dest").value = s.dest; $("proche").value = s.proche;
-  lancer();
+  lancer(s.plaque, s.dest);
 })();
 </script>
 </body>

@@ -4,8 +4,8 @@
   "description": "Partage ton trajet en taxi avec un proche",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f4ef",
-  "theme_color": "#1a7f4b",
+  "background_color": "#FFC62B",
+  "theme_color": "#FFC62B",
   "icons": [
     {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ]
