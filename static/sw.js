@@ -1,4 +1,4 @@
-const V = "taxi-alerte-v2";
+const V = "taxi-alerte-v3";
 const SHELL = ["/", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", e => {
