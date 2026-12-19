@@ -13,6 +13,8 @@ from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocke
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from urllib.parse import urlparse
+from pywebpush import webpush, WebPushException
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.getenv("DATA_DIR", BASE)
@@ -27,6 +29,17 @@ DUREE_MAX = 6 * 3600     # un trajet oublié est supprimé après 6 h
 MAX_PAR_HEURE = 10       # trajets créés par IP et par heure
 MAX_PROCHES = 10         # connexions de suivi simultanées par trajet
 HEADERS = {"User-Agent": f"taxi-alerte/1.0 ({CONTACT})"}
+
+VAPID_PRIV = os.getenv("VAPID_PRIVATE_KEY", "")
+VAPID_PUB = os.getenv("VAPID_PUBLIC_KEY", "")
+VAPID_MAIL = "mailto:" + CONTACT
+PUSH_HOTES = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
+TEXTES = {
+    "arret": "le taxi est à l'arrêt depuis plus de 5 min",
+    "signal": "plus de signal du téléphone depuis 5 min",
+    "sos": "SOS déclenché, appelle la personne tout de suite",
+    "deviation": "le taxi s'écarte de l'itinéraire prévu",
+}
 
 trips: dict[str, dict] = {}
 watchers: dict[str, set] = {}
@@ -78,6 +91,9 @@ class Pos(BaseModel):
     lng: float = Field(ge=-180, le=180)
     ts: float | None = None
 
+class Abo(BaseModel):
+    endpoint: str = Field(max_length=600)
+    keys: dict
 
 # ---------- géométrie ----------
 def dist_m(a, b):
@@ -169,6 +185,44 @@ def trajet_autorise(tid, cle):
         raise HTTPException(403)
     return t
 
+# ---------- notifications push ----------
+def hote_ok(url):
+    u = urlparse(url)
+    return u.scheme == "https" and bool(u.hostname) and any(
+        u.hostname == h or u.hostname.endswith("." + h) for h in PUSH_HOTES)
+
+
+def _envoyer_push(sub, payload):
+    try:
+        webpush(subscription_info=sub, data=json.dumps(payload),
+                vapid_private_key=VAPID_PRIV, vapid_claims={"sub": VAPID_MAIL}, ttl=3600)
+        return True
+    except WebPushException as e:
+        r = getattr(e, "response", None)
+        return getattr(r, "status_code", 0) not in (404, 410)   # abonnement expiré : on le retire
+    except Exception:
+        return True
+
+
+async def notifier(tid, alerte):
+    t = trips.get(tid)
+    if not t or not VAPID_PRIV:
+        return
+    payload = {"titre": "⚠️ Alerte Taxi Alerte",
+               "texte": f"Taxi {t['plaque']} : {TEXTES.get(alerte, 'alerte')}",
+               "url": f"/suivi/{tid}"}
+    vivants = []
+    for sub in t.get("subs", []):
+        if await asyncio.to_thread(_envoyer_push, sub, payload):
+            vivants.append(sub)
+    t["subs"] = vivants
+
+
+async def declencher(tid, t, type_):
+    if t["alerte"] == type_:
+        return
+    t["alerte"] = type_
+    asyncio.create_task(notifier(tid, type_))
 
 # ---------- veille ----------
 async def veille():
@@ -184,6 +238,7 @@ async def veille():
                 t["alerte"] = "signal"
                 sauver(tid, force=True)
                 await diffuser(tid, etat(t))
+                await declencher(tid, t, "signal")
 
 
 @asynccontextmanager
@@ -214,7 +269,8 @@ async def creer(d: TripIn, req: Request):
                   "destination": d.destination.strip(),
                   "pos": None, "ancre": None, "ancre_ts": now, "dernier": now, "debut": now,
                   "alerte": None, "fini": False,
-                  "route": None, "route_demandee": False, "ecarts": 0}
+                  "route": None, "route_demandee": False, "ecarts": 0, "subs": [] }
+                                 
     sauver(tid, force=True)
     return {"id": tid, "cle": cle}
 
@@ -233,7 +289,8 @@ async def position(tid: str, p: Pos, x_cle: str | None = Header(default=None)):
         if t["alerte"] in ("arret", "signal"):
             t["alerte"] = None
     elif now - t["ancre_ts"] > ARRET_MAX and not t["alerte"]:
-        t["alerte"] = "arret"
+        await declencher(tid, t, "arret")
+        
 
     # déviation d'itinéraire
     if t["route"]:
@@ -244,7 +301,8 @@ async def position(tid: str, p: Pos, x_cle: str | None = Header(default=None)):
             if t["alerte"] == "deviation":
                 t["alerte"] = None
         if t["ecarts"] >= DEVIATION_PTS and not t["alerte"]:
-            t["alerte"] = "deviation"
+            await declencher(tid, t, "deviation")
+            
     elif not t["route_demandee"]:
         t["route_demandee"] = True
         asyncio.create_task(charger_route(tid, pt))
@@ -260,6 +318,26 @@ async def position(tid: str, p: Pos, x_cle: str | None = Header(default=None)):
     await diffuser(tid, etat(t))
     return {"ok": True}
 
+@app.get("/vapid")
+async def vapid():
+    return {"cle": VAPID_PUB if VAPID_PRIV else ""}
+
+
+@app.post("/trip/{tid}/push")
+async def abonner(tid: str, a: Abo):
+    t = trips.get(tid)
+    if not t:
+        raise HTTPException(404)
+    if not hote_ok(a.endpoint) or not {"p256dh", "auth"} <= set(a.keys):
+        raise HTTPException(400)
+    sub = a.model_dump()
+    subs = [s for s in t.setdefault("subs", []) if s["endpoint"] != sub["endpoint"]]
+    if len(subs) >= MAX_PROCHES:
+        raise HTTPException(429)
+    subs.append(sub)
+    t["subs"] = subs
+    sauver(tid, force=True)
+    return {"ok": True}
 
 @app.post("/trip/{tid}/sos")
 async def sos(tid: str, x_cle: str | None = Header(default=None)):
@@ -267,6 +345,7 @@ async def sos(tid: str, x_cle: str | None = Header(default=None)):
     t["alerte"] = "sos"
     sauver(tid, force=True)
     await diffuser(tid, etat(t))
+    await declencher(tid, t, "sos")
     return {"ok": True}
 
 

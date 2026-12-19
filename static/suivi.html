@@ -16,12 +16,16 @@
   #map{height:calc(100vh - 52px - 30px)}
   #age{height:30px;line-height:30px;text-align:center;font-size:13px;background:#f1f1ec;color:#555}
   #age.vieux{background:#fff3cd;color:#7a5b00}
+  #notif{display:none;position:fixed;bottom:44px;left:50%;transform:translateX(-50%);z-index:1000;
+    background:#c62828;color:#fff;border:0;border-radius:24px;padding:12px 20px;font-size:15px;font-weight:600;
+    box-shadow:0 2px 10px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
 <div id="bar">Connexion…</div>
 <div id="map"></div>
 <div id="age">En attente de la position…</div>
+<button id="notif" onclick="activer()">🔔 Activer les alertes</button>
 <script>
 const id = location.pathname.split("/").pop();
 const map = L.map("map").setView([3.848, 11.502], 13);
@@ -42,6 +46,39 @@ const MSG = {
 };
 let marker = null, destMarker = null, routeLayer = null, premier = true;
 let ws, essais = 0, termine = false, derniereMaj = null, alerteAvant = null;
+
+const btn = document.getElementById("notif");
+
+function enOctets(s) {
+  const b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+const envoyerAbo = sub => fetch(`/trip/${id}/push`, {method: "POST",
+  headers: {"Content-Type": "application/json"}, body: JSON.stringify(sub.toJSON())});
+
+async function initNotif() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    const {cle} = await (await fetch("/vapid")).json();
+    if (!cle) return;
+    const deja = await reg.pushManager.getSubscription();
+    if (deja && Notification.permission === "granted") return void envoyerAbo(deja);
+    if (Notification.permission !== "denied") btn.style.display = "block";
+  } catch {}
+}
+
+async function activer() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const {cle} = await (await fetch("/vapid")).json();
+    if (await Notification.requestPermission() !== "granted") return;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: enOctets(cle)});
+    await envoyerAbo(sub);
+    btn.style.display = "none";
+  } catch { alert("Impossible d'activer les alertes sur ce téléphone."); }
+}
+initNotif();
 
 function connecter() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + id);

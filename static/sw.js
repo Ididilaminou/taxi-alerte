@@ -1,4 +1,4 @@
-const V = "taxi-alerte-v1";
+const V = "taxi-alerte-v2";
 const SHELL = ["/", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", e => {
@@ -24,4 +24,22 @@ self.addEventListener("fetch", e => {
       .then(r => { const copie = r.clone(); caches.open(V).then(c => c.put(e.request, copie)); return r; })
       .catch(() => caches.match(e.request))
   );
+});
+
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.titre || "Taxi Alerte", {
+    body: d.texte || "",
+    icon: "/icon.svg",
+    vibrate: [400, 150, 400, 150, 400],
+    requireInteraction: true,
+    tag: "alerte-trajet",
+    data: {url: d.url || "/"}
+  }));
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(clients.openWindow(e.notification.data.url));
 });
