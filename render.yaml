@@ -6,4 +6,4 @@ services:
     healthCheckPath: /health
     envVars:
       - key: CONTACT_EMAIL
-        value: ton-email@exemple.com
+        value: souleymanoulaminou38@gmail.com
