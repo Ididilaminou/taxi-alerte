@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1D3038">
+
+    <title>Administration | Taxi Alerte</title>
+
+    <link rel="stylesheet" href="/admin.css">
+
+    <script src="/session.js"></script>
+    <script src="/admin.js" defer></script>
+</head>
+
+<body>
+    <div class="admin-layout">
+
+        <!-- BARRE LATÉRALE -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <div class="brand-icon">T</div>
+                <div>
+                    <h2>Taxi Alerte</h2>
+                    <span>Administration</span>
+                </div>
+            </div>
+
+            <div class="nav-label">MENU PRINCIPAL</div>
+
+            <nav class="navigation">
+                <a href="#dashboard" class="nav-link active">
+                    <span>▦</span>
+                    Tableau de bord
+                </a>
+
+                <a href="#utilisateurs" class="nav-link">
+                    <span>♙</span>
+                    Utilisateurs
+                </a>
+
+                <a href="#signalements" class="nav-link">
+                    <span>⚑</span>
+                    Signalements
+                </a>
+
+                <a href="#securite" class="nav-link">
+                    <span>◇</span>
+                    Sécurité
+                </a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="admin-profile">
+                    <div class="avatar">A</div>
+                    <div>
+                        <strong>Administrateur</strong>
+                        <span>Accès privilégié</span>
+                    </div>
+                </div>
+
+                <a href="/" class="back-link">← Retour à l'application</a>
+            </div>
+
+        </aside>
+
+        <!-- CONTENU PRINCIPAL -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <span class="eyebrow">ESPACE DE CONTRÔLE</span>
+                    <h1>Tableau de bord</h1>
+                    <p>Vue globale de l'activité de Taxi Alerte.</p>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="status-indicator">
+                        <span class="status-dot"></span>
+                        Administration
+                    </span>
+                    <button id="refreshBtn" class="refresh-btn">
+                        ↻ Actualiser
+                    </button>
+                </div>
+            </header>
+
+            <section id="dashboard" class="dashboard-section">
+
+                <div class="section-heading">
+                    <div>
+                        <h2>Vue d'ensemble</h2>
+                        <p>Indicateurs principaux de la plateforme.</p>
+                    </div>
+                    <span id="lastUpdate">Chargement...</span>
+                </div>
+
+                <!-- STATISTIQUES -->
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+                        <div class="stat-top">
+                            <span>Utilisateurs inscrits</span>
+                            <span class="stat-icon">♙</span>
+                        </div>
+                        <strong id="totalUsers">—</strong>
+                        <small>Comptes enregistrés</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-top">
+                            <span>Nouveaux utilisateurs</span>
+                            <span class="stat-icon">↗</span>
+                        </div>
+                        <strong id="newUsers">—</strong>
+                        <small>Sur les 7 derniers jours</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-top">
+                            <span>Sessions valides</span>
+                            <span class="stat-icon">◉</span>
+                        </div>
+                        <strong id="activeSessions">—</strong>
+                        <small>Jetons de session non expirés</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-top">
+                            <span>Comptes suspendus</span>
+                            <span class="stat-icon danger-icon">!</span>
+                        </div>
+                        <strong id="suspendedUsers">—</strong>
+                        <small>Comptes actuellement suspendus</small>
+                    </article>
+
+                </div>
+
+                <!-- ACTIVITÉ -->
+                <div class="content-grid">
+
+                    <article class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Signalements</h3>
+                                <p>État des signalements reçus.</p>
+                            </div>
+                            <span class="panel-symbol">⚑</span>
+                        </div>
+
+                        <div class="metric-row">
+                            <span>Total des signalements</span>
+                            <strong id="totalReports">—</strong>
+                        </div>
+
+                        <div class="metric-row">
+                            <span>Confirmés</span>
+                            <strong id="confirmedReports">—</strong>
+                        </div>
+
+                        <div class="metric-row">
+                            <span>Non confirmés</span>
+                            <strong id="unconfirmedReports">—</strong>
+                        </div>
+                    </article>
+
+                    <article class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Activité des trajets</h3>
+                                <p>Utilisation du service.</p>
+                            </div>
+                            <span class="panel-symbol">⌖</span>
+                        </div>
+
+                        <div class="metric-row">
+                            <span>Trajets enregistrés</span>
+                            <strong id="totalTrips">—</strong>
+                        </div>
+
+                        <div class="metric-row">
+                            <span>Trajets en cours</span>
+                            <strong id="activeTrips">—</strong>
+                        </div>
+                    </article>
+
+                </div>
+
+            </section>
+
+            <!-- UTILISATEURS -->
+            <section id="utilisateurs" class="users-section">
+
+                <div class="section-heading">
+                    <div>
+                        <h2>Gestion des utilisateurs</h2>
+                        <p>Consulte et recherche les comptes enregistrés.</p>
+                    </div>
+                </div>
+
+                <div class="panel users-panel">
+
+                    <div class="users-toolbar">
+                        <div>
+                            <h3>Liste des utilisateurs</h3>
+                            <span id="usersCount">Chargement...</span>
+                        </div>
+
+                        <input
+                            type="search"
+                            id="searchUsers"
+                            placeholder="Rechercher un numéro..."
+                            autocomplete="off"
+                        >
+                    </div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Téléphone</th>
+                                    <th>Rôle</th>
+                                    <th>Statut</th>
+                                    <th>Inscription</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="usersTable">
+                                <tr>
+                                    <td colspan="5" class="empty-state">
+                                        Chargement des utilisateurs...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="pagination">
+                        <button id="prevPage" disabled>← Précédent</button>
+                        <span id="pageInfo">Page 1</span>
+                        <button id="nextPage" disabled>Suivant →</button>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- SECTIONS À DÉVELOPPER -->
+            <section id="signalements" class="users-section">
+                <div class="section-heading">
+                    <div>
+                    <h2>Centre de signalements</h2>
+                    <p>Vérifie chaque alerte avant qu'elle n'apparaisse sur la carte publique.</p>
+                    </div>
+                </div>
+
+                <div class="content-grid">
+                    <article class="panel users-panel">
+                    <div class="users-toolbar">
+                        <div><h3>Signalements</h3><span id="repCount">Chargement...</span></div>
+                        <div class="filtres-rep" id="filtresRep">
+                        <button data-statut="attente" class="on">En attente</button>
+                        <button data-statut="valide">Validés</button>
+                        <button data-statut="faux">Faux</button>
+                        <button data-statut="tous">Tous</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                        <thead><tr><th>Type</th><th>Date</th><th>Auteur</th><th>Lieu</th><th>Audio</th><th>Décision</th></tr></thead>
+                        <tbody id="repTable"><tr><td colspan="6" class="empty-state">Chargement...</td></tr></tbody>
+                        </table>
+                    </div>
+                    </article>
+
+                    <article class="panel">
+                    <div class="panel-heading">
+                        <div><h3>Agent IA · Zones à risque</h3><p>Score 0–100, tendance 7 j et priorité d'action.</p></div>
+                        <span class="panel-symbol">✦</span>
+                    </div>
+                    <p id="iaResume" class="empty-state">Analyse en cours...</p>
+                    <div id="zonesRisque"></div>
+                    </article>
+                </div>
+                </section>
+
+            <section id="securite" class="users-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Journal de sécurité</h2>
+                        <p>Traçabilité des dernières actions d'administration et écoutes audio.</p>
+                    </div>
+                </div>
+                <div class="panel users-panel">
+                    <div class="table-container">
+                        <table>
+                            <thead><tr><th>Date</th><th>Admin</th><th>Action</th><th>Cible</th></tr></thead>
+                            <tbody id="auditTable"><tr><td colspan="4" class="empty-state">Chargement...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="admin-footer">
+                Taxi Alerte — Console d'administration
+            </footer>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

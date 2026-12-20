@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D3038"><title>Zones à risque · Taxi Alerte</title>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/zones.css">
+</head>
+<body class="zones">
+
+<header class="app-header">
+  <div class="header-inner">
+
+    <a class="brand" href="/" aria-label="Taxi Alerte, accueil">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M5 19h22l-2-7a2 2 0 0 0-2-1H9a2 2 0 0 0-2 1l-2 7Z"/>
+          <path d="M4 19v5h3m18 0h3v-5M9 24v2m14-2v2M10 15h12M12 11l1-4h6l1 4"/>
+          <circle cx="9" cy="20" r="1" fill="currentColor"/>
+          <circle cx="23" cy="20" r="1" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        Taxi Alerte
+        <small>Suivi de trajet sécurisé</small>
+      </span>
+    </a>
+
+    <nav class="tabs pills" aria-label="Navigation">
+      <i class="pill-ind"></i>
+      <a href="/">Trajet</a>
+      <a href="/zones.html" class="on">Zones</a>
+      <a href="/compte.html">Compte</a>
+    </nav>
+
+    <div class="header-location">
+      <span class="location-dot" aria-hidden="true"></span>
+      <span>Disponible partout</span>
+    </div>
+
+  </div>
+</header>
+
+<div class="zmap-wrap">
+  <div id="zmap"></div>
+  <div class="zsearch-box">
+    <form class="zsearch-form" id="zSearchForm" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input id="zSearch" type="search" placeholder="Rechercher un quartier ou une ville…" autocomplete="off" aria-label="Rechercher un quartier ou une ville">
+      <button type="button" class="zsearch-clear" id="zClear" aria-label="Effacer la recherche" hidden>&times;</button>
+      <button type="button" class="zlocate-btn" id="zLocate" aria-label="Me localiser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        </svg>
+      </button>
+    </form>
+    <div class="zsearch-results" id="zResults" hidden role="listbox" aria-label="Résultats de recherche"></div>
+  </div>
+</div>
+
+<div class="zbottom">
+  <div class="zfiltres pills" data-manuel id="filtres" aria-label="Filtrer par type"><i class="pill-ind"></i>
+    <button data-t="tout" class="on">Tout</button><button data-t="agression">Agressions</button><button data-t="arnaque">Arnaques</button><button data-t="vol">Vols</button></div>
+  <section class="zfeuille">
+    <p class="sheet-eyebrow">Zones signalées · 30 jours</p>
+    <h2 id="zTitre">Chargement…</h2><p class="gris" id="zTexte"></p>
+    <div class="legende"><span><i class="d grave"></i>Grave</span><span><i class="d vig"></i>Vigilance</span></div>
+    <button class="btn btn-nuit" id="signaler">Signaler un danger ici</button>
+  </section>
+</div>
+<div class="voile" id="voile"><div class="feuille">
+  <h2>Que se passe-t-il ici ?</h2><p>Une zone n&rsquo;apparaît qu&rsquo;après 3 signalements de personnes différentes.</p>
+  <button class="btn btn-clair" data-s="agression">Agression</button><button class="btn btn-clair" data-s="arnaque">Arnaque</button><button class="btn btn-clair" data-s="vol">Vol</button>
+  <button class="btn btn-fantome" id="annuler">Annuler</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/config.js"></script>
+<script src="/vendor/maplibre-gl.js" defer></script><script src="/session.js" defer></script><script src="/ui.js" defer></script><script src="/zones.js" defer></script>
+</body></html>

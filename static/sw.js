@@ -1,8 +1,14 @@
-const V = "taxi-alerte-v3";
-const SHELL = ["/", "/manifest.json", "/icon.svg"];
+const V = "taxi-alerte-v7";   // ⚠️ bump la version pour forcer le refresh
+
+const SHELL = ["/", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/taxi-yaounde.jpg", "/fonts/manrope-latin.woff2", "/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css", "/vendor/jsQR.js", "/session.js", "/ui.js", "/app.js", "/zones.js"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)));
+  e.waitUntil(
+    caches.open(V).then(c =>
+      // ✅ FIX #16 : chaque fichier est mis en cache indépendamment, un échec ne bloque pas
+      Promise.allSettled(SHELL.map(u => c.add(u)))
+    )
+  );
   self.skipWaiting();
 });
 
@@ -14,11 +20,10 @@ self.addEventListener("activate", e => {
   );
 });
 
-// réseau d'abord, cache en secours : la page du passager s'ouvre même hors-ligne
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin ||
-      /^\/(ws|suivi|trip|health)/.test(u.pathname)) return;
+      /^\/(ws|suivi|trip|health|auth|admin|vapid|signalement|zones$)/.test(u.pathname)) return;
   e.respondWith(
     fetch(e.request)
       .then(r => { const copie = r.clone(); caches.open(V).then(c => c.put(e.request, copie)); return r; })
@@ -31,7 +36,7 @@ self.addEventListener("push", e => {
   try { d = e.data.json(); } catch {}
   e.waitUntil(self.registration.showNotification(d.titre || "Taxi Alerte", {
     body: d.texte || "",
-    icon: "/icon.svg",
+    icon: "/icon-192.png",
     vibrate: [400, 150, 400, 150, 400],
     requireInteraction: true,
     tag: "alerte-trajet",
@@ -41,5 +46,6 @@ self.addEventListener("push", e => {
 
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  e.waitUntil(clients.openWindow(e.notification.data.url));
+  const url = e.notification.data?.url || "/";
+  e.waitUntil(clients.openWindow(new URL(url, self.location.origin).href));   // ✅ URL absolue
 });

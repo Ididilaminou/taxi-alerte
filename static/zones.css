@@ -1,0 +1,331 @@
+
+/* =========================================
+   TAXI ALERTE — PAGE ZONES
+========================================= */
+
+body.zones {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Header */
+body.zones .app-header {
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+/* Carte : occupe exactement l'espace sous le header (ne cache plus les boutons de zoom) */
+body.zones .zmap-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  z-index: 0;
+}
+
+body.zones #zmap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Barre de recherche de quartier */
+body.zones .zsearch-box {
+  position: absolute;
+  z-index: 12;
+  top: 12px;
+  left: 12px;
+  right: 58px;
+  max-width: 420px;
+}
+
+body.zones .zsearch-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 6px 0 13px;
+  border: 1px solid #DCDBD2;
+  border-radius: 999px;
+  background: rgba(255, 254, 250, .96);
+  box-shadow: 0 6px 20px rgba(29, 48, 56, .14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+body.zones .zsearch-form > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted);
+}
+
+body.zones .zsearch-form input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+
+body.zones .zsearch-form input::placeholder {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 450;
+}
+
+body.zones .zsearch-clear,
+body.zones .zlocate-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.zones .zsearch-clear {
+  background: #ECEBE4;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+}
+
+body.zones .zlocate-btn {
+  background: var(--ink);
+  color: #E7BE5D;
+}
+
+body.zones .zlocate-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+body.zones .zsearch-results {
+  margin-top: 6px;
+  overflow: hidden;
+  border: 1px solid #DCDBD2;
+  border-radius: 14px;
+  background: rgba(255, 254, 250, .98);
+  box-shadow: 0 12px 28px rgba(29, 48, 56, .18);
+}
+
+body.zones .zsearch-item {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid #ECEBE4;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+body.zones .zsearch-item:last-child {
+  border-bottom: 0;
+}
+
+body.zones .zsearch-item:active {
+  background: #F4EFE1;
+}
+
+body.zones .zsearch-item small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+body.zones .zuser-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1A73E8;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 6px rgba(26, 115, 232, .22), 0 2px 6px rgba(0, 0, 0, .3);
+}
+
+body.zones .zpin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid var(--ink);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .32);
+}
+
+/* Conteneur bas : empile proprement filtres + fiche sans jamais se chevaucher */
+body.zones .zbottom {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 calc(14px + env(safe-area-inset-left)) 0 calc(14px + env(safe-area-inset-right));
+  pointer-events: none;
+}
+
+body.zones .zbottom > * {
+  pointer-events: auto;
+}
+
+/* Filtres : juste au-dessus de la fiche */
+body.zones .zfiltres.pills {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  transform: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  width: max-content;
+  max-width: 100%;
+  padding: 4px;
+
+  border: 1px solid #E1E0D9;
+  border-radius: 999px;
+  background: rgba(255, 254, 250, .96);
+  box-shadow: 0 6px 20px rgba(29, 48, 56, .16);
+
+  overflow-x: auto;
+  scrollbar-width: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+body.zones .zfiltres::-webkit-scrollbar {
+  display: none;
+}
+
+body.zones .zfiltres > button {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+
+  color: #1D3038;
+  background: transparent;
+
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+body.zones .zfiltres > button.on {
+  color: #1D3038;
+}
+
+body.zones .zfiltres .pill-ind {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: var(--gold);
+  pointer-events: none;
+}
+
+/* Fiche d'information */
+body.zones .zfeuille {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+
+  width: min(440px, 100%);
+  padding: 16px 18px 14px;
+
+  border-left: 4px solid var(--gold);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 26px rgba(29, 48, 56, .14);
+}
+
+body.zones .zfeuille h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+
+body.zones .zfeuille p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Légende */
+body.zones .legende {
+  display: flex;
+  gap: 16px;
+  margin: 10px 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+body.zones .legende .d {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+body.zones .d.grave {
+  background: var(--danger);
+}
+
+body.zones .d.vig {
+  background: var(--gold);
+}
+
+/* Mobiles */
+@media (max-width: 560px) {
+  body.zones .zbottom {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  body.zones .zfiltres.pills {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  body.zones .zfiltres > button {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  body.zones .zfeuille {
+    padding: 14px 15px;
+  }
+}

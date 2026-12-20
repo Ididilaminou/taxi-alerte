@@ -1,0 +1,625 @@
+import hashlib, hmac, os, secrets, sqlite3, threading, time
+from collections import defaultdict
+
+import httpx, jwt, phonenumbers
+from fastapi import APIRouter, Header, HTTPException, Request, Depends, UploadFile, File
+from fastapi.responses import FileResponse
+from pathlib import Path
+import uuid
+from pydantic import BaseModel, Field
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.getenv("DATA_DIR", BASE)
+SECRET = os.environ["JWT_SECRET"].encode()
+AT_KEY, AT_USER = os.getenv("AT_API_KEY", ""), os.getenv("AT_USERNAME", "sandbox")
+
+db = sqlite3.connect(os.path.join(DATA_DIR, "users.db"), check_same_thread=False)
+db.row_factory = sqlite3.Row
+db_lock = threading.Lock()   # 🔒 sérialise les écritures entre thread purger et event loop
+
+db.executescript("""
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, telephone TEXT UNIQUE NOT NULL,
+  role TEXT DEFAULT 'user', suspendu INTEGER DEFAULT 0, faux INTEGER DEFAULT 0, cree REAL DEFAULT (strftime('%s','now')));
+CREATE TABLE IF NOT EXISTS otp(telephone TEXT PRIMARY KEY, hache TEXT, expire REAL, essais INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, user_id INTEGER, refresh TEXT UNIQUE, appareil TEXT, expire REAL);
+CREATE TABLE IF NOT EXISTS signalements(id INTEGER PRIMARY KEY, trip_id TEXT, user_id INTEGER, lat REAL, lng REAL,
+  type TEXT, verifie INTEGER DEFAULT 0, cree REAL DEFAULT (strftime('%s','now')));
+CREATE TABLE IF NOT EXISTS audio(trip_id TEXT, n INTEGER, chemin TEXT, sha TEXT, PRIMARY KEY(trip_id, n));
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, admin_id INTEGER, action TEXT, cible TEXT, cree REAL DEFAULT (strftime('%s','now')));
+""")
+
+db.executescript("""
+CREATE TABLE IF NOT EXISTS rate_limit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cle TEXT NOT NULL,
+    cree REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limit_cle_cree
+ON rate_limit_events(cle, cree);
+""")
+db.commit()
+
+db.execute("""
+CREATE TABLE IF NOT EXISTS otp_blocages (
+    telephone TEXT PRIMARY KEY,
+    bloque_jusqua REAL NOT NULL
+)
+""")
+db.commit()
+# Migration automatique des anciens comptes
+colonnes = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
+
+with db_lock:
+    if "nom" not in colonnes:
+        db.execute("ALTER TABLE users ADD COLUMN nom TEXT")
+    if "prenom" not in colonnes:
+        db.execute("ALTER TABLE users ADD COLUMN prenom TEXT")
+    if "photo" not in colonnes:
+        db.execute("ALTER TABLE users ADD COLUMN photo TEXT")
+    db.commit()
+if os.getenv("ADMIN_TEL"):
+    with db_lock:
+        db.execute("INSERT OR IGNORE INTO users(telephone) VALUES(?)", (os.getenv("ADMIN_TEL"),))
+        db.execute("UPDATE users SET role='admin' WHERE telephone=?", (os.getenv("ADMIN_TEL"),))
+        db.commit()
+
+router = APIRouter(prefix="/auth")
+limites: dict[str, list] = defaultdict(list)
+DERNIER_NETTOYAGE_LIMITES = 0.0
+
+def limite(cle, maxi, fenetre=3600):
+    """Rate-limit en mémoire. Purge les fenêtres expirées toutes les 10 min."""
+    global DERNIER_NETTOYAGE_LIMITES
+    now = time.time()
+    if now - DERNIER_NETTOYAGE_LIMITES > 600:
+        DERNIER_NETTOYAGE_LIMITES = now
+        for k in list(limites):
+            limites[k] = [x for x in limites[k] if now - x < fenetre]
+            if not limites[k]:
+                limites.pop(k, None)
+    limites[cle] = [x for x in limites[cle] if now - x < fenetre]
+    if len(limites[cle]) >= maxi:
+        raise HTTPException(429, "Trop de demandes. Réessaie plus tard.")
+    limites[cle].append(now)
+
+def limite_persistante(cle, maxi, fenetre):
+    now = time.time()
+
+    with db_lock:
+        db.execute(
+            "DELETE FROM rate_limit_events WHERE cle=? AND cree<=?",
+            (cle, now - fenetre)
+        )
+
+        nombre = db.execute(
+            "SELECT COUNT(*) FROM rate_limit_events WHERE cle=?",
+            (cle,)
+        ).fetchone()[0]
+
+        if nombre >= maxi:
+            ancien = db.execute(
+                "SELECT MIN(cree) FROM rate_limit_events WHERE cle=?",
+                (cle,)
+            ).fetchone()[0]
+
+            attente = max(1, int(fenetre - (now - ancien)) + 1)
+            db.commit()
+
+            raise HTTPException(
+                429,
+                f"Trop de demandes. Réessaie dans {attente} secondes.",
+                headers={"Retry-After": str(attente)}
+            )
+
+        db.execute(
+            "INSERT INTO rate_limit_events(cle, cree) VALUES(?, ?)",
+            (cle, now)
+        )
+        db.commit()
+
+def e164(brut):
+    try:
+        n = phonenumbers.parse(brut, "CM")
+        if not phonenumbers.is_valid_number(n):
+            raise ValueError
+        return phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
+    except Exception:
+        raise HTTPException(422, "Numéro invalide")
+
+def hache(tel, code):
+    return hmac.new(SECRET, f"{tel}:{code}".encode(), hashlib.sha256).hexdigest()
+
+async def envoyer_sms(tel, texte):
+    mode_dev = os.getenv("DEV", "").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+
+    if mode_dev:
+        print(f"[SMS DEV] {tel} : {texte}")
+        return
+
+    if not AT_KEY:
+        raise HTTPException(503, "SMS indisponible")
+
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.post(
+            "https://api.africastalking.com/version1/messaging",
+            headers={
+                "apiKey": AT_KEY,
+                "Accept": "application/json"
+            },
+            data={
+                "username": AT_USER,
+                "to": tel,
+                "message": texte
+            }
+        )
+
+    if r.status_code >= 300:
+        print("AFRICASTALKING STATUS :", r.status_code)
+        print("AFRICASTALKING REPONSE :", r.text)
+        raise HTTPException(502, "Envoi du SMS impossible")
+
+class Demande(BaseModel):
+    telephone: str = Field(max_length=25)
+
+class Verif(Demande):
+    code: str = Field(min_length=6, max_length=6)
+    appareil: str = Field(default="web", max_length=80)
+
+class Rafraichir(BaseModel):
+    refresh: str = Field(max_length=100)
+
+def jetons(user_id, role, appareil):
+    refresh = secrets.token_urlsafe(48)
+
+    with db_lock:
+        cur = db.execute(
+            """INSERT INTO sessions(user_id,refresh,appareil,expire)
+               VALUES(?,?,?,?)""",
+            (
+                user_id,
+                hashlib.sha256(refresh.encode()).hexdigest(),
+                appareil,
+                time.time() + 30 * 86400
+            )
+        )
+        session_id = cur.lastrowid
+        db.commit()
+
+    acces = jwt.encode(
+        {
+            "sub": str(user_id),
+            "sid": session_id,
+            "role": role,
+            "exp": time.time() + 900
+        },
+        SECRET,
+        algorithm="HS256"
+    )
+
+    return {"acces": acces, "refresh": refresh}
+
+@router.post("/otp")
+async def otp(d: Demande, req: Request):
+    tel = e164(d.telephone)
+    now = time.time()
+
+    # Vérification du blocage après 3 mauvais codes
+    with db_lock:
+        blocage = db.execute(
+            "SELECT bloque_jusqua FROM otp_blocages WHERE telephone=?",
+            (tel,)
+        ).fetchone()
+
+        if blocage and blocage["bloque_jusqua"] > now:
+            reste = int(blocage["bloque_jusqua"] - now) + 1
+            raise HTTPException(
+                429,
+                f"Numéro bloqué. Réessaie dans {reste} secondes."
+            )
+
+        if blocage:
+            db.execute(
+                "DELETE FROM otp_blocages WHERE telephone=?",
+                (tel,)
+            )
+            db.commit()
+
+    # Ne pas faire confiance au X-Forwarded-For sans proxy configuré
+    ip = req.client.host if req.client else "inconnue"
+
+    # Une demande toutes les 60 secondes par numéro
+    limite_persistante("delai_sms:" + tel, 1, 60)
+
+    # Maximum 5 demandes par numéro sur une heure
+    limite_persistante("sms_tel:" + tel, 5, 3600)
+
+    # Maximum 20 demandes par IP sur une heure
+    limite_persistante("sms_ip:" + ip, 20, 3600)
+
+    code = f"{secrets.randbelow(10**6):06d}"
+
+    with db_lock:
+        db.execute(
+            "INSERT OR REPLACE INTO otp VALUES(?,?,?,0)",
+            (tel, hache(tel, code), now + 300)
+        )
+        db.commit()
+
+    await envoyer_sms(
+        tel,
+        f"Taxi Alerte : ton code est {code}. Valable 5 min. Ne le partage à personne."
+    )
+
+    return {"ok": True}
+
+@router.post("/verifier")
+async def verifier(d: Verif):
+    tel = e164(d.telephone)
+    now = time.time()
+
+    with db_lock:
+        # Vérifier si le numéro est bloqué
+        blocage = db.execute(
+            "SELECT bloque_jusqua FROM otp_blocages WHERE telephone=?",
+            (tel,)
+        ).fetchone()
+
+        if blocage and blocage["bloque_jusqua"] > now:
+            reste = int(blocage["bloque_jusqua"] - now) + 1
+            raise HTTPException(
+                429,
+                f"Numéro bloqué. Réessaie dans {reste} secondes."
+            )
+
+        if blocage:
+            db.execute(
+                "DELETE FROM otp_blocages WHERE telephone=?",
+                (tel,)
+            )
+
+        o = db.execute(
+            "SELECT * FROM otp WHERE telephone=?",
+            (tel,)
+        ).fetchone()
+
+        if not o or o["expire"] < now:
+            db.commit()
+            raise HTTPException(
+                401,
+                "Code expiré. Demande-en un nouveau."
+            )
+
+        # Vérifier le code
+        correct = hmac.compare_digest(
+            o["hache"],
+            hache(tel, d.code)
+        )
+
+        if not correct:
+            essais = o["essais"] + 1
+
+            if essais >= 3:
+                db.execute(
+                    "INSERT OR REPLACE INTO otp_blocages VALUES(?,?)",
+                    (tel, now + 900)
+                )
+
+                db.execute(
+                    "DELETE FROM otp WHERE telephone=?",
+                    (tel,)
+                )
+
+                db.commit()
+
+                raise HTTPException(
+                    429,
+                    "3 codes incorrects. Numéro bloqué pendant 15 minutes."
+                )
+
+            db.execute(
+                "UPDATE otp SET essais=? WHERE telephone=?",
+                (essais, tel)
+            )
+            db.commit()
+
+            raise HTTPException(
+                401,
+                f"Code incorrect. Il te reste {3 - essais} tentative(s)."
+            )
+
+        # Code correct : consommation unique
+        db.execute(
+            "DELETE FROM otp WHERE telephone=?",
+            (tel,)
+        )
+
+        db.execute(
+            "INSERT OR IGNORE INTO users(telephone) VALUES(?)",
+            (tel,)
+        )
+
+        u = db.execute(
+            "SELECT id,role,suspendu FROM users WHERE telephone=?",
+            (tel,)
+        ).fetchone()
+
+        db.commit()
+
+    if u["suspendu"]:
+        raise HTTPException(403, "Compte suspendu")
+
+    return jetons(u["id"], u["role"], d.appareil)
+
+@router.post("/refresh")
+async def refresh(d: Rafraichir):
+    h = hashlib.sha256(d.refresh.encode()).hexdigest()
+
+    with db_lock:
+        s = db.execute(
+            """SELECT * FROM sessions
+               WHERE refresh=? AND expire>?""",
+            (h, time.time())
+        ).fetchone()
+
+        if not s:
+            raise HTTPException(401, "Session expirée ou invalide")
+
+        u = db.execute(
+            """SELECT id, role, suspendu
+               FROM users WHERE id=?""",
+            (s["user_id"],)
+        ).fetchone()
+
+        if not u or u["suspendu"]:
+            db.execute(
+                "DELETE FROM sessions WHERE user_id=?",
+                (s["user_id"],)
+            )
+            db.commit()
+            raise HTTPException(401, "Compte indisponible")
+
+        # Consommation unique de l'ancien refresh token
+        db.execute(
+            "DELETE FROM sessions WHERE id=?",
+            (s["id"],)
+        )
+        db.commit()
+
+    return jetons(u["id"], u["role"], s["appareil"])
+
+def utilisateur(authorization: str | None = Header(default=None)):
+    try:
+        if not authorization:
+            raise ValueError()
+
+        token = authorization.split()[1]
+
+        d = jwt.decode(token, SECRET, algorithms=["HS256"])
+
+        with db_lock:
+            u = db.execute(
+                """SELECT id, role, suspendu
+                   FROM users
+                   WHERE id=?""",
+                (int(d["sub"]),)
+            ).fetchone()
+
+            session = db.execute(
+                """SELECT id FROM sessions
+                   WHERE id=? AND user_id=? AND expire>?""",
+                (d["sid"], int(d["sub"]), time.time())
+            ).fetchone()
+
+        if u and session and not u["suspendu"]:
+            return u
+
+    except Exception:
+        pass
+
+    raise HTTPException(401, "Connexion requise")
+
+
+def admin(authorization: str | None = Header(default=None)):
+    u = utilisateur(authorization)
+    if u["role"] != "admin":
+        raise HTTPException(403)
+    return u
+
+class ProfilModification(BaseModel):
+    nom: str = Field(min_length=2, max_length=80)
+    prenom: str = Field(min_length=2, max_length=80)
+
+
+@router.get("/moi")
+async def mon_profil(u=Depends(utilisateur)):
+    profil = db.execute(
+        "SELECT id, telephone, nom, prenom, photo FROM users WHERE id=?",
+        (u["id"],)
+    ).fetchone()
+
+    if not profil:
+        raise HTTPException(404, "Compte introuvable")
+
+    return {
+        "id": profil["id"],
+        "telephone": profil["telephone"],
+        "nom": profil["nom"],
+        "prenom": profil["prenom"],
+        "photo": f"/auth/avatar/{profil['id']}" if profil["photo"] else None
+    }
+
+
+@router.put("/moi")
+async def modifier_profil(d: ProfilModification, u=Depends(utilisateur)):
+    nom = d.nom.strip()
+    prenom = d.prenom.strip()
+
+    if len(nom) < 2 or len(prenom) < 2:
+        raise HTTPException(422, "Nom et prénom obligatoires")
+
+    with db_lock:
+        db.execute(
+            "UPDATE users SET nom=?, prenom=? WHERE id=?",
+            (nom, prenom, u["id"])
+        )
+        db.commit()
+
+    return {"ok": True, "nom": nom, "prenom": prenom}
+
+
+DOSSIER_AVATARS = Path(DATA_DIR) / "avatars"
+DOSSIER_AVATARS.mkdir(parents=True, exist_ok=True)
+
+
+@router.post("/moi/photo")
+async def modifier_photo(
+    photo: UploadFile = File(...),
+    u=Depends(utilisateur)
+):
+    contenu = await photo.read(2 * 1024 * 1024 + 1)
+
+    if len(contenu) > 2 * 1024 * 1024:
+        raise HTTPException(413, "Photo trop volumineuse (2 Mo maximum)")
+
+    signatures = {
+        "image/jpeg": contenu.startswith(b"\xff\xd8\xff"),
+        "image/png": contenu.startswith(b"\x89PNG\r\n\x1a\n"),
+        "image/webp": (
+            contenu.startswith(b"RIFF")
+            and contenu[8:12] == b"WEBP"
+        )
+    }
+
+    if not signatures.get(photo.content_type, False):
+        raise HTTPException(415, "Format accepté : JPG, PNG ou WEBP")
+
+    extension = {
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp"
+    }[photo.content_type]
+
+    nom_fichier = f"{u['id']}_{uuid.uuid4().hex}{extension}"
+    chemin = DOSSIER_AVATARS / nom_fichier
+
+    profil = db.execute(
+        "SELECT photo FROM users WHERE id=?", (u["id"],)
+    ).fetchone()
+
+    chemin.write_bytes(contenu)
+
+    with db_lock:
+        db.execute(
+            "UPDATE users SET photo=? WHERE id=?",
+            (nom_fichier, u["id"])
+        )
+        db.commit()
+
+    if profil and profil["photo"]:
+        ancien = DOSSIER_AVATARS / profil["photo"]
+        try:
+            ancien.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    return {"ok": True, "photo": f"/auth/avatar/{u['id']}"}
+
+@router.delete("/moi/photo")
+async def supprimer_photo(u=Depends(utilisateur)):
+
+    profil = db.execute(
+        "SELECT photo FROM users WHERE id=?",
+        (u["id"],)
+    ).fetchone()
+
+    if not profil:
+        raise HTTPException(404, "Compte introuvable")
+
+    if not profil["photo"]:
+        return {"ok": True, "message": "Aucune photo à supprimer"}
+
+    ancien = DOSSIER_AVATARS / profil["photo"]
+
+    # Retirer la référence dans SQLite
+    with db_lock:
+        db.execute(
+            "UPDATE users SET photo=NULL WHERE id=?",
+            (u["id"],)
+        )
+        db.commit()
+
+    # Supprimer le fichier physique
+    try:
+        ancien.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    return {"ok": True, "message": "Photo supprimée"}
+
+
+@router.get("/avatar/{user_id}")
+async def afficher_photo(user_id: int):
+    profil = db.execute(
+        "SELECT photo FROM users WHERE id=?", (user_id,)
+    ).fetchone()
+
+    if not profil or not profil["photo"]:
+        raise HTTPException(404, "Photo introuvable")
+
+    chemin = DOSSIER_AVATARS / profil["photo"]
+
+    if not chemin.is_file() or chemin.parent != DOSSIER_AVATARS:
+        raise HTTPException(404, "Photo introuvable")
+
+    return FileResponse(chemin)    
+
+@router.post("/sortie")
+async def sortie(d: Rafraichir):
+    with db_lock:
+        db.execute("DELETE FROM sessions WHERE refresh=?", (hashlib.sha256(d.refresh.encode()).hexdigest(),))
+        db.commit()
+    return {"ok": True}
+
+@router.delete("/moi")
+async def supprimer(u=Depends(utilisateur)):
+    # 1) Fichiers audio sur disque
+    for r in db.execute(
+        "SELECT a.chemin FROM audio a "
+        "JOIN signalements s ON s.trip_id=a.trip_id "
+        "WHERE s.user_id=?",
+        (u["id"],)
+    ).fetchall():
+        try:
+            os.remove(r["chemin"])
+        except OSError:
+            pass
+
+    # 2) Photo de profil
+    profil = db.execute(
+        "SELECT photo FROM users WHERE id=?",
+        (u["id"],)
+    ).fetchone()
+
+    if profil and profil["photo"]:
+        try:
+            (DOSSIER_AVATARS / profil["photo"]).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    # 3) Suppression des données SQL
+    with db_lock:
+        db.execute(
+            "DELETE FROM audio WHERE trip_id IN "
+            "(SELECT trip_id FROM signalements WHERE user_id=?)",
+            (u["id"],)
+        )
+        db.execute("DELETE FROM signalements WHERE user_id=?", (u["id"],))
+        db.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
+        db.execute("DELETE FROM users WHERE id=?", (u["id"],))
+        db.commit()
+
+    return {"ok": True}

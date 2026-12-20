@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1D3038">
+  <title>Mon compte · Taxi Alerte</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+
+<body>
+<div class="damier"></div>
+
+<header class="app-header">
+  <div class="header-inner">
+
+    <a class="brand" href="/" aria-label="Taxi Alerte, accueil">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor"
+          stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M5 19h22l-2-7a2 2 0 0 0-2-1H9a2 2 0 0 0-2 1l-2 7Z"/>
+          <path d="M4 19v5h3m18 0h3v-5M9 24v2m14-2v2M10 15h12M12 11l1-4h6l1 4"/>
+          <circle cx="9" cy="20" r="1" fill="currentColor"/>
+          <circle cx="23" cy="20" r="1" fill="currentColor"/>
+        </svg>
+      </span>
+
+      <span class="brand-copy">
+        Taxi Alerte
+        <small>Suivi de trajet sécurisé</small>
+      </span>
+    </a>
+
+    <nav class="tabs pills" aria-label="Navigation">
+      <i class="pill-ind"></i>
+      <a href="/">Trajet</a>
+      <a href="/zones.html">Zones</a>
+      <a href="/compte.html" class="on">Compte</a>
+    </nav>
+
+    <div class="header-location">
+      <span class="location-dot" aria-hidden="true"></span>
+      <span>Disponible partout</span>
+    </div>
+
+  </div>
+</header>
+
+<main class="page">
+
+  <div class="login">
+    <div class="trip-form">
+
+      <div class="form-heading">
+        <span>ESPACE PERSONNEL</span>
+        <h2>Mon compte</h2>
+        <p>Gère tes informations et personnalise ton profil Taxi Alerte.</p>
+      </div>
+
+      <!-- PROFIL -->
+      <section class="profile-section" aria-labelledby="titre-profil">
+
+        <h3 id="titre-profil">Photo de profil</h3>
+
+        <div class="profile-photo-area">
+
+          <div class="profile-avatar" id="avatarContainer">
+            <img id="photoPreview" src="" alt="Photo de profil" hidden>
+            <span id="photoPlaceholder" aria-hidden="true">TA</span>
+          </div>
+
+          <div class="profile-photo-actions">
+            <p>Ajoute une photo pour personnaliser ton compte.</p>
+
+            <button type="button" class="btn btn-clair" id="choisirPhoto">
+              Choisir une photo
+            </button>
+
+            <button type="button" class="btn btn-clair" id="supprimerPhoto" hidden>
+              Retirer la photo
+            </button>
+
+            <input
+              type="file"
+              id="photoInput"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+            >
+
+            <small>JPG, PNG ou WEBP · 2 Mo maximum</small>
+          </div>
+
+        </div>
+
+      </section>
+
+      <div class="profile-separator"></div>
+
+      <!-- INFORMATIONS PERSONNELLES -->
+      <section class="profile-section" aria-labelledby="titre-infos">
+
+        <h3 id="titre-infos">Informations personnelles</h3>
+
+        <form id="profileForm">
+
+          <label for="nom">Nom</label>
+          <input
+            type="text"
+            id="nom"
+            name="nom"
+            placeholder="Ton nom"
+            minlength="2"
+            maxlength="80"
+            autocomplete="family-name"
+            required
+          >
+
+          <label for="prenom">Prénom</label>
+          <input
+            type="text"
+            id="prenom"
+            name="prenom"
+            placeholder="Ton prénom"
+            minlength="2"
+            maxlength="80"
+            autocomplete="given-name"
+            required
+          >
+
+          <label for="telephone">Téléphone vérifié</label>
+          <input
+            type="tel"
+            id="telephone"
+            name="telephone"
+            readonly
+            aria-describedby="telephoneInfo"
+          >
+
+          <small id="telephoneInfo">
+            Ce numéro a été vérifié lors de ton inscription.
+          </small>
+
+          <button type="submit" class="btn" id="enregistrer">
+            Enregistrer mes informations
+          </button>
+
+          <p id="profilMessage" class="privacy-note" role="status" aria-live="polite"></p>
+
+        </form>
+
+      </section>
+
+      <div class="profile-separator"></div>
+
+      <!-- SÉCURITÉ -->
+      <section class="profile-section">
+
+        <h3>Sécurité du compte</h3>
+
+        <button type="button" class="btn btn-clair" id="sortir">
+          Me déconnecter
+        </button>
+
+        <button
+          type="button"
+          class="btn suppr"
+          id="suppr"
+        >
+          Maintiens 2 s pour supprimer mon compte
+        </button>
+
+        <p class="privacy-note">
+          La suppression efface ton numéro, ton profil,
+          ta photo, tes signalements et leurs audios.
+          Cette action est définitive.
+        </p>
+
+      </section>
+
+      <p class="privacy-note profile-links">
+        <a href="/confidentialite.html">Confidentialité</a> ·
+        <a href="/conditions.html">Conditions</a> ·
+        <a href="/contact.html">Contact</a> ·
+        <a href="/a-propos.html">À propos</a>
+      </p>
+
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/config.js"></script>
+<script src="/session.js" defer></script>
+<script src="/ui.js" defer></script>
+<script src="/compte.js" defer></script>
+
+</body>
+</html>

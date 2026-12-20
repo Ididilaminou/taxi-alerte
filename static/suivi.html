@@ -3,84 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFC62B">
+<meta name="theme-color" content="#1D3038">
 <title>Suivi du trajet</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-:root{--jaune:#FFC62B;--nuit:#1D2140;--gris:#5B5F7A;--vert:#00875A;--rouge:#D62839;--ease:cubic-bezier(.22,1,.36,1)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--nuit);background:var(--jaune)}
-.carte{position:relative;flex:1;min-height:0}
-#map{position:absolute;inset:0}
-
-.haut{position:absolute;z-index:1000;top:calc(12px + env(safe-area-inset-top));left:12px;display:flex;align-items:center;gap:9px;background:#fff;border:3px solid var(--nuit);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
-.pt{position:relative;width:10px;height:10px;border-radius:50%;background:var(--vert)}
-.pt::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ping 1.6s infinite}
-@keyframes ping{to{transform:scale(2.8);opacity:0}}
-.haut.attente .pt{background:#B77A00}
-.haut.fini .pt{background:var(--gris)}.haut.fini .pt::after{animation:none}
-
-.centre{position:absolute;z-index:1000;right:12px;bottom:34px;width:48px;height:48px;border-radius:50%;border:3px solid var(--nuit);background:#fff;display:none;place-items:center;cursor:pointer}
-.centre.on{display:grid;animation:entre .3s var(--ease)}
-@keyframes entre{from{opacity:0;transform:scale(.6)}}
-
-.taxi{position:relative;width:40px;height:40px;border-radius:50%;background:var(--jaune);border:3px solid var(--nuit);display:grid;place-items:center}
-.halo{position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--jaune);animation:halo 2s infinite}
-@keyframes halo{from{transform:scale(1);opacity:.9}to{transform:scale(2.2);opacity:0}}
-.arrivee{width:26px;height:26px;border-radius:50%;border:3px solid var(--nuit);background:repeating-conic-gradient(var(--nuit) 0 25%,#fff 0 50%) 0 0/10px 10px}
-
-.feuille{position:relative;z-index:1100;margin-top:-22px;width:100%;max-width:520px;align-self:center;background:#fff;border-radius:24px 24px 0 0;padding:18px 18px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(29,33,64,.28);transition:background .4s,color .4s}
-.feuille.sos{background:var(--rouge);color:#fff;animation:urgence 1.2s ease-in-out infinite}
-.feuille.vigilance{background:#FFB020}
-.feuille.fini{background:var(--vert);color:#fff}
-@keyframes urgence{50%{box-shadow:0 -8px 44px 8px rgba(214,40,57,.75)}}
-
-h2{font-size:21px;margin:0 0 4px;font-weight:800;line-height:1.2}
-p{margin:0}
-.ligne{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.dest{font-weight:700;font-size:17px}
-.plaque{display:inline-flex;background:#fff;color:var(--nuit);border:2px solid var(--nuit);border-radius:8px;overflow:hidden}
-.plaque i{background:var(--nuit);color:#fff;font-style:normal;font-weight:800;font-size:11px;display:grid;place-items:center;padding:0 8px}
-.plaque b{padding:6px 10px;font-size:18px;letter-spacing:.1em}
-#info{font-size:16px;margin:12px 0 10px;line-height:1.35}
-.piste{height:10px;background:rgba(29,33,64,.12);border-radius:5px;overflow:hidden}
-.feuille.sos .piste{background:rgba(255,255,255,.3)}
-#barre{display:block;height:100%;width:0;background:var(--vert);border-radius:5px;transition:width 1.2s var(--ease)}
-.feuille.sos #barre{background:#fff}
-.age{font-size:13px;margin-top:8px;opacity:.8}
-.age.vieux{opacity:1;font-weight:700}
-
-#alerte{margin-bottom:14px}
-#alerte h2{display:flex;align-items:center;gap:8px}
-#alerte p{font-size:16px;line-height:1.35}
-.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:700 17px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;margin-top:12px;transition:transform .12s var(--ease)}
-.btn:active{transform:scale(.97)}
-.btn-blanc{background:#fff;color:var(--rouge)}
-.btn-contour{background:transparent;color:#fff;border:3px solid #fff}
-.btn-nuit{background:var(--nuit);color:var(--jaune)}
-
-#fin{text-align:center;padding:6px 0 4px}
-#fin p{font-size:16px;line-height:1.35}
-.coche{display:block;margin:0 auto 10px}
-.coche circle{stroke-dasharray:151;stroke-dashoffset:151;animation:trace .6s .1s forwards}
-.coche path{stroke-dasharray:40;stroke-dashoffset:40;animation:trace .4s .6s forwards}
-@keyframes trace{to{stroke-dashoffset:0}}
-.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:2000;transform:translate(-50%,30px);background:var(--nuit);color:#fff;padding:13px 18px;border-radius:14px;font-size:15px;font-weight:600;text-align:center;width:max-content;max-width:90%;opacity:0;pointer-events:none;transition:.35s var(--ease)}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-.leaflet-control-attribution{font-size:10px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.coche circle,.coche path{stroke-dashoffset:0}}
-</style>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<script src="/vendor/maplibre-gl.js"></script>
+<link rel="stylesheet" href="/suivi.css">
 </head>
 <body>
 <div class="carte" id="carte">
   <div id="map"></div>
+  <div class="carte-msg" id="carteMsg">Chargement de la carte…</div>
   <div class="haut" id="live"><span class="pt"></span><span id="liveTxt">Connexion…</span></div>
   <button class="centre" id="centre" aria-label="Recentrer sur le taxi">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1D2140" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
   </button>
+  <button class="b3d" id="btn3d" aria-pressed="true" aria-label="Basculer entre vue 2D et 3D">2D</button>
 </div>
 
 <section class="feuille" id="feuille">
@@ -99,9 +36,19 @@ p{margin:0}
   </div>
 
   <div id="corps">
+    <p class="sheet-eyebrow">Trajet en direct</p>
     <div class="ligne">
-      <span class="plaque"><i>CM</i><b id="plaque">…</b></span>
+      <span class="plaque"><i id="plaquePrefix">CM</i><b id="plaque">…</b></span>
       <span class="dest" id="dest"></span>
+    </div>
+    <p class="lieu-live" id="lieuActuel" hidden>
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.1-7-11a7 7 0 1 1 14 0c0 5.9-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span id="lieuTxt"></span>
+    </p>
+    <div class="telemetrie" id="telemetrie" hidden>
+      <span class="t-chip"><b id="tVitesse">—</b><small>Vitesse</small></span>
+      <span class="t-chip"><b id="tDist">—</b><small>Distance</small></span>
+      <span class="t-chip"><b id="tEta">—</b><small>Arrivée est.</small></span>
     </div>
     <p id="info">Le trajet vient de démarrer. La position arrive dans quelques secondes.</p>
     <div class="piste"><i id="barre"></i></div>
@@ -111,61 +58,5 @@ p{margin:0}
 </section>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
-const id = location.pathname.split("/").pop();
-const $ = i => document.getElementById(i);
-const feuille = $("feuille"), live = $("live");
-const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const ALERTES = {
-  sos: {niveau: "sos", titre: "SOS : la personne demande de l'aide", texte: "Appelle-la maintenant. Si elle ne répond pas, appelle la police."},
-  arret: {niveau: "vigilance", titre: "Le taxi est à l'arrêt", texte: "Il n'a pas bougé depuis 5 min. Appelle pour vérifier que tout va bien."},
-  deviation: {niveau: "vigilance", titre: "Le taxi change d'itinéraire", texte: "Il s'écarte du trajet prévu. Appelle pour vérifier."},
-  signal: {niveau: "vigilance", titre: "Plus de nouvelles depuis 5 min", texte: "Le téléphone n'a peut-être plus de réseau ou de batterie. Essaie de l'appeler."}
-};
-
-// carte
-const map = L.map("map", {zoomControl: false}).setView([3.848, 11.502], 13);
-const couche = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO"}).addTo(map);
-couche.on("tileerror", e => {
-  const img = e.tile;
-  if ((img._essais = (img._essais || 0) + 1) <= 3)
-    setTimeout(() => { img.src = img.src.split("?")[0] + "?r=" + img._essais; }, 1500 * img._essais);
-});
-new ResizeObserver(() => map.invalidateSize()).observe($("carte"));
-
-const voiture = '<svg viewBox="0 0 24 24" width="22" height="22" fill="#1D2140"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v5h-2v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-5a1 1 0 0 1 1-1h1zm2.1 0h9.8l-1-3H8.1l-1 3zM6.5 13.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm11 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>';
-const iconeTaxi = L.divIcon({className: "", html: `<div class="taxi"><span class="halo"></span>${voiture}</div>`, iconSize: [40, 40], iconAnchor: [20, 20]});
-const iconeArrivee = L.divIcon({className: "", html: '<div class="arrivee"></div>', iconSize: [26, 26], iconAnchor: [13, 13]});
-
-let marker = null, destMarker = null, routeLayer = null, casing = null, total = 0, pos = null;
-let suit = true, routeVue = false, raf = 0, ws, essais = 0, termine = false, derniereMaj = null, alerteAvant = null, tToast = null;
-
-map.on("dragstart", () => { suit = false; $("centre").classList.add("on"); });
-$("centre").onclick = () => {
-  suit = true; $("centre").classList.remove("on");
-  if (pos) map.flyTo(pos, Math.max(map.getZoom(), 15), {duration: .8});
-};
-
-const dist = (a, b) => {
-  const R = 6371000, r = Math.PI / 180, dp = (b[0] - a[0]) * r, dl = (b[1] - a[1]) * r;
-  const h = Math.sin(dp / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dl / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-};
-const fmt = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
-
-// le taxi glisse d'un point à l'autre au lieu de sauter
-function deplacer(ll) {
-  if (!marker) {
-    marker = L.marker(ll, {icon: iconeTaxi, zIndexOffset: 1000}).addTo(map);
-    pos = ll;
-    if (!routeVue) map.flyTo(ll, 16, {duration: 1.2});
-    return;
-  }
-  const depart = pos, t0 = performance.now();
-  const dur = reduit || dist(depart, ll) > 1500 ? 0 : 5000;
-  cancelAnimationFrame(raf);
-  const pas = t => {
-    const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
-    pos = [depart[0] + (ll[0] - depart[0]) * e, depart[1] + (ll[1] - depart[1]) * e] }}
+<script src="/suivi.js" defer></script>
+</body>

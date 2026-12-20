@@ -1,0 +1,8 @@
+.doc{width:min(720px,calc(100% - 40px));margin:0 auto;padding:40px 0 70px}
+.doc h1{margin:0 0 6px;font-size:clamp(30px,6vw,40px);letter-spacing:-.04em;line-height:1.1}
+.doc .maj{margin:0 0 30px;color:var(--muted);font-size:13px}
+.doc h2{margin:30px 0 8px;font-size:19px;letter-spacing:-.02em}
+.doc p,.doc li{color:#34454B;font-size:15px;line-height:1.7}
+.doc ul{padding-left:20px}.doc a{color:var(--gold-dark)}
+.retour{display:block;padding:16px 20px;background:var(--ink);color:var(--paper);font-size:14px;font-weight:700;text-decoration:none}
+.pied{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}

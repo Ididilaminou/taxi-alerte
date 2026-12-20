@@ -1,0 +1,14 @@
+{
+  "appId": "cm.taxialerte.app",
+  "appName": "Taxi Alerte MBOA",
+  "webDir": "static",
+  "android": {
+    "backgroundColor": "#F3F1E9"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -4,3 +4,50 @@ trajets.db
 cloudflared.exe
 .env
 gen_cles.py
+# D�pendances
+node_modules/
+
+# Android Studio
+.idea/
+.gradle/
+**/build/
+local.properties
+
+# Donn�es priv�es
+audio/
+*.db
+*.sqlite
+*.sqlite3
+
+# Configuration sensible
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# Outils locaux
+cloudflared.exe
+
+# Données utilisateurs privées
+api/*.db
+api/*.db-*
+api/avatars/
+
+# Fichiers audio
+audio/
+
+# Dépendances JavaScript
+node_modules/
+
+# Android Studio
+.idea/
+.gradle/
+**/build/
+local.properties
+
+# Sauvegardes locales
+*.backup_*
+*.bak

@@ -7,3 +7,7 @@ services:
     envVars:
       - key: CONTACT_EMAIL
         value: souleymanoulaminou38@gmail.com
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
