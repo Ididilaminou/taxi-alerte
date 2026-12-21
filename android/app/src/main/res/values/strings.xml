@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Taxi Alerte</string>
-    <string name="title_activity_main">Taxi Alerte</string>
+    <string name="app_name">Taxi Alert Mboa</string>
+    <string name="title_activity_main">Taxi Alert Mboa</string>
     <string name="package_name">cm.taxialerte.app</string>
     <string name="custom_url_scheme">cm.taxialerte.app</string>
 </resources>

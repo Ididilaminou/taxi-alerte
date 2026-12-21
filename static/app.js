@@ -508,52 +508,435 @@ function finLocal(titre, texte) {
 
 $("nouveauTrajet").addEventListener("click", () => location.reload());
 
-// ---------- connexion par SMS ----------
+// ---------- AUTHENTIFICATION TAXI ALERTE ----------
+
 let telSaisi = "";
+let typeVerification = "";
+let validationEnCours = false;
+
 const consent = $("consent");
-try { consent.checked = localStorage.getItem("consent_audio") === "1"; } catch {}
 
-$("formTel").addEventListener("submit", async e => {
-  e.preventDefault();
-  const tel = v("tel");
-  if (!tel) { secouer($("tel")); return $("tel").focus(); }
-  const b = $("btnOtp"); charge(b, true);
+try {
+  consent.checked = localStorage.getItem("consent_audio") === "1";
+} catch {}
+
+// Afficher un seul formulaire à la fois
+function afficherFormulaireAuth(id) {
+  [
+    "formConnexion",
+    "formInscription",
+    "formMigration",
+    "formCodeAuth"
+  ].forEach(formId => {
+    $(formId).hidden = formId !== id;
+  });
+}
+
+// Gestion des erreurs HTTP
+async function messageErreurAuth(r, messageDefaut) {
+  if (r.status === 401) return "Numéro ou mot de passe incorrect.";
+  if (r.status === 403) return "Compte suspendu.";
+  if (r.status === 409) return "Ce numéro possède déjà un compte.";
+  if (r.status === 429) return "Trop de tentatives. Réessaie plus tard.";
+  if (r.status === 422) return "Vérifie les informations saisies.";
+
   try {
-    const r = await fetch("/auth/otp", {method: "POST", headers: JSON_H, body: JSON.stringify({telephone: tel})});
-    if (r.status === 422) throw "Numéro invalide. Exemple : 6 77 12 34 56";
-    if (r.status === 429) throw "Trop de demandes. Réessaie plus tard.";
-    if (!r.ok) throw `Envoi du code impossible (erreur ${r.status}).`;
-    telSaisi = tel;
-    try { localStorage.setItem("consent_audio", consent.checked ? "1" : "0"); } catch {}
-    $("telRappel").textContent = tel;
-    $("formTel").hidden = true; $("formCode").hidden = false; $("code").focus();
-  } catch (m) { toast(typeof m === "string" ? m : "Pas de réseau. Réessaie."); }
-  finally { charge(b, false); }
-});
+    const data = await r.json();
+    if (data.detail) return data.detail;
+  } catch {}
 
-$("code").addEventListener("input", e => {
-  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
-  if (e.target.value.length === 6) $("formCode").requestSubmit();
-});
+  return messageDefaut;
+}
 
-$("formCode").addEventListener("submit", async e => {
+// ---------- CONNEXION ----------
+
+$("formConnexion").addEventListener("submit", async e => {
   e.preventDefault();
-  const code = v("code");
-  if (code.length !== 6) return secouer($("code"));
-  const b = $("btnCode"); charge(b, true);
+
+  const telephone = v("telConnexion");
+  const mot_de_passe = $("mdpConnexion").value;
+
+  if (!telephone) {
+    secouer($("telConnexion"));
+    return $("telConnexion").focus();
+  }
+
+  if (mot_de_passe.length < 10) {
+    secouer($("mdpConnexion"));
+    return $("mdpConnexion").focus();
+  }
+
+  const b = $("btnConnexion");
+  charge(b, true);
+
   try {
-    const r = await fetch("/auth/verifier", {method: "POST", headers: JSON_H, body: JSON.stringify({telephone: telSaisi, code, appareil: natif ? "android" : "web"})});
-    if (r.status === 403) throw "Compte suspendu.";
-    if (r.status === 429) throw "Trop d'essais. Demande un nouveau code.";
-    if (!r.ok) throw "Code incorrect ou expiré.";
+    const r = await fetch("/auth/connexion", {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify({
+        telephone,
+        mot_de_passe,
+        appareil: natif ? "android" : "web"
+      })
+    });
+
+    if (!r.ok) {
+      throw await messageErreurAuth(
+        r,
+        "Connexion impossible. Réessaie."
+      );
+    }
+
     garder(await r.json());
-    $("code").value = ""; $("formCode").hidden = true; $("formTel").hidden = false;
+
+    try {
+      localStorage.setItem(
+        "consent_audio",
+        consent.checked ? "1" : "0"
+      );
+    } catch {}
+
+    $("mdpConnexion").value = "";
     vue("depart");
-  } catch (m) { secouer($("code")); toast(typeof m === "string" ? m : "Pas de réseau. Réessaie."); }
-  finally { charge(b, false); }
+
+  } catch (m) {
+    toast(typeof m === "string" ? m : "Pas de réseau. Réessaie.");
+  } finally {
+    charge(b, false);
+  }
 });
 
-$("changerTel").addEventListener("click", () => { $("formCode").hidden = true; $("formTel").hidden = false; $("tel").focus(); });
+// ---------- OUVRIR LES FORMULAIRES ----------
+
+$("ouvrirInscription").addEventListener("click", () => {
+  afficherFormulaireAuth("formInscription");
+});
+
+$("ouvrirMigration").addEventListener("click", () => {
+  afficherFormulaireAuth("formMigration");
+});
+
+
+// ---------- MOT DE PASSE OUBLIÉ ----------
+
+$("motDePasseOublie").addEventListener("click", async () => {
+  const telephone = v("telConnexion");
+
+  if (!telephone) {
+    toast("Entre d'abord ton numéro de téléphone.");
+    $("telConnexion").focus();
+    return;
+  }
+
+  const b = $("motDePasseOublie");
+  b.disabled = true;
+
+  try {
+    const r = await fetch("/auth/mot-de-passe-demander", {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify({ telephone })
+    });
+
+    if (!r.ok) {
+      throw await messageErreurAuth(
+        r,
+        "Impossible de demander la réinitialisation."
+      );
+    }
+
+    telSaisi = telephone;
+    typeVerification = "mot-de-passe";
+
+    $("telAuthRappel").textContent = telephone;
+    $("codeAuth").value = "";
+    $("mdpMigration").value = "";
+
+    $("champNouveauMdp").hidden = false;
+    $("mdpMigration").required = true;
+
+    afficherFormulaireAuth("formCodeAuth");
+    $("codeAuth").focus();
+
+    toast("Si ton compte existe, un code SMS sera envoyé.");
+
+  } catch (m) {
+    toast(typeof m === "string" ? m : "Pas de réseau. Réessaie.");
+  } finally {
+    b.disabled = false;
+  }
+});
+
+
+$("retourConnexion1").addEventListener("click", () => {
+  afficherFormulaireAuth("formConnexion");
+});
+
+$("retourConnexion2").addEventListener("click", () => {
+  afficherFormulaireAuth("formConnexion");
+});
+
+// ---------- INSCRIPTION : DEMANDE DU CODE ----------
+
+$("formInscription").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const nom = v("nomInscription");
+  const prenom = v("prenomInscription");
+  const telephone = v("telInscription");
+  const mot_de_passe = $("mdpInscription").value;
+  const confirmation = $("mdpConfirmation").value;
+
+  if (nom.length < 2) {
+    secouer($("nomInscription"));
+    return $("nomInscription").focus();
+  }
+
+  if (prenom.length < 2) {
+    secouer($("prenomInscription"));
+    return $("prenomInscription").focus();
+  }
+
+  if (!telephone) {
+    secouer($("telInscription"));
+    return $("telInscription").focus();
+  }
+
+  if (mot_de_passe.length < 10) {
+    toast("Le mot de passe doit contenir au moins 10 caractères.");
+    return $("mdpInscription").focus();
+  }
+
+  if (mot_de_passe !== confirmation) {
+    toast("Les deux mots de passe ne correspondent pas.");
+    secouer($("mdpConfirmation"));
+    return $("mdpConfirmation").focus();
+  }
+
+  const b = $("btnInscription");
+  charge(b, true);
+
+  try {
+    const r = await fetch("/auth/inscription", {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify({
+        telephone,
+        nom,
+        prenom,
+        mot_de_passe
+      })
+    });
+
+    if (!r.ok) {
+      throw await messageErreurAuth(
+        r,
+        "Impossible de démarrer l'inscription."
+      );
+    }
+
+    telSaisi = telephone;
+    typeVerification = "inscription";
+
+    $("telAuthRappel").textContent = telephone;
+    $("codeAuth").value = "";
+    $("champNouveauMdp").hidden = true;
+    $("mdpMigration").required = false;
+
+    afficherFormulaireAuth("formCodeAuth");
+    $("codeAuth").focus();
+
+    toast("Code SMS envoyé. Vérifie ton téléphone.");
+
+  } catch (m) {
+    toast(typeof m === "string" ? m : "Pas de réseau. Réessaie.");
+  } finally {
+    charge(b, false);
+  }
+});
+
+// ---------- ANCIEN COMPTE : DEMANDE DU CODE ----------
+
+$("formMigration").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const telephone = v("telMigration");
+
+  if (!telephone) {
+    secouer($("telMigration"));
+    return $("telMigration").focus();
+  }
+
+  const b = $("btnMigration");
+  charge(b, true);
+
+  try {
+    const r = await fetch("/auth/migration-demander", {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify({ telephone })
+    });
+
+    if (!r.ok) {
+      throw await messageErreurAuth(
+        r,
+        "Impossible de récupérer ce compte."
+      );
+    }
+
+    telSaisi = telephone;
+    typeVerification = "migration";
+
+    $("telAuthRappel").textContent = telephone;
+    $("codeAuth").value = "";
+    $("mdpMigration").value = "";
+    $("champNouveauMdp").hidden = false;
+    $("mdpMigration").required = true;
+
+    afficherFormulaireAuth("formCodeAuth");
+    $("codeAuth").focus();
+
+    toast("Code SMS envoyé pour récupérer ton compte.");
+
+  } catch (m) {
+    toast(typeof m === "string" ? m : "Pas de réseau. Réessaie.");
+  } finally {
+    charge(b, false);
+  }
+});
+
+// ---------- VALIDATION DU CODE SMS ----------
+
+$("codeAuth").addEventListener("input", e => {
+  e.target.value = e.target.value
+    .replace(/\D/g, "")
+    .slice(0, 6);
+
+  if (e.target.value.length === 6 && !validationEnCours) {
+    $("formCodeAuth").requestSubmit();
+  }
+});
+
+$("formCodeAuth").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  if (validationEnCours) return;
+
+  const code = v("codeAuth");
+
+  if (code.length !== 6) {
+    secouer($("codeAuth"));
+    return $("codeAuth").focus();
+  }
+
+  const b = $("btnCodeAuth");
+  const appareil = natif ? "android" : "web";
+
+  let url = "";
+  let donnees = {};
+
+  if (typeVerification === "inscription") {
+    url = "/auth/valider-inscription";
+
+    donnees = {
+      telephone: telSaisi,
+      code,
+      appareil
+    };
+
+  } else if (
+    typeVerification === "migration" ||
+    typeVerification === "mot-de-passe"
+  ) {
+    const mot_de_passe = $("mdpMigration").value;
+
+    if (mot_de_passe.length < 10) {
+      toast("Le mot de passe doit contenir au moins 10 caractères.");
+      return $("mdpMigration").focus();
+    }
+
+    url = typeVerification === "migration"
+      ? "/auth/migration-valider"
+      : "/auth/mot-de-passe-valider";
+
+    donnees = {
+      telephone: telSaisi,
+      code,
+      mot_de_passe,
+      appareil
+    };
+
+  } else {
+    toast("Opération de vérification inconnue.");
+    return;
+  }
+
+  validationEnCours = true;
+  charge(b, true);
+
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: JSON_H,
+      body: JSON.stringify(donnees)
+    });
+
+    if (!r.ok) {
+      throw await messageErreurAuth(
+        r,
+        "Code incorrect ou expiré."
+      );
+    }
+
+    garder(await r.json());
+
+    $("codeAuth").value = "";
+    $("mdpMigration").value = "";
+    $("mdpInscription").value = "";
+    $("mdpConfirmation").value = "";
+
+    try {
+      localStorage.setItem(
+        "consent_audio",
+        consent.checked ? "1" : "0"
+      );
+    } catch {}
+
+    typeVerification = "";
+    telSaisi = "";
+
+    vue("depart");
+
+  } catch (m) {
+    secouer($("codeAuth"));
+    toast(typeof m === "string" ? m : "Pas de réseau. Réessaie.");
+  } finally {
+    validationEnCours = false;
+    charge(b, false);
+  }
+});
+
+// ---------- CHANGER DE NUMÉRO ----------
+
+$("changerAuth").addEventListener("click", () => {
+  $("codeAuth").value = "";
+
+  if (typeVerification === "inscription") {
+    afficherFormulaireAuth("formInscription");
+    $("telInscription").focus();
+
+  } else if (
+    typeVerification === "migration" ||
+    typeVerification === "mot-de-passe"
+  ) {
+    afficherFormulaireAuth("formMigration");
+    $("telMigration").focus();
+
+  } else {
+    afficherFormulaireAuth("formConnexion");
+  }
+});
+
 
 // démarrage : trajet actif → suivi ; sinon → écran d'accueil animé
 const enTrajet = () => $("route").classList.contains("on");

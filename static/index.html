@@ -140,54 +140,170 @@
     </div>
   </section>
 
+
   <section class="vue" id="connexion">
     <div class="login">
-      <form class="trip-form" id="formTel" novalidate>
+
+      <!-- CONNEXION -->
+      <form class="trip-form" id="formConnexion" novalidate>
         <div class="form-heading">
-          <span>Connexion</span>
-          <h2>Ton numéro suffit</h2>
-          <p>Pas de mot de passe. On t’envoie un code par SMS.</p>
+          <span>Bienvenue sur Taxi Alerte</span>
+          <h2>Connecte-toi</h2>
+          <p>Retrouve ton compte avec ton numéro et ton mot de passe.</p>
         </div>
 
         <div class="form-field">
-          <label for="tel">Numéro de téléphone</label>
-          <input class="saisie" id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="6XX XX XX XX" maxlength="20">
+          <label for="telConnexion">Numéro de téléphone</label>
+          <input class="saisie" id="telConnexion" type="tel"
+            inputmode="tel" autocomplete="tel"
+            placeholder="6XX XX XX XX" maxlength="14" required>
+        </div>
+
+        <div class="form-field">
+          <label for="mdpConnexion">Mot de passe</label>
+          <input class="saisie" id="mdpConnexion" type="password"
+            autocomplete="current-password"
+            placeholder="Ton mot de passe" minlength="10" required>
         </div>
 
         <label class="toggle">
           <span>
             Enregistrer l’audio si je lance un SOS
-            <small>Chiffré, écouté uniquement par l’équipe de sécurité. Tu peux refuser.</small>
+            <small>Tu peux refuser cette option.</small>
           </span>
           <input type="checkbox" id="consent" role="switch">
           <span class="sw"><i></i></span>
         </label>
 
-        <button class="btn btn-nuit magnet prog" id="btnOtp">Recevoir le code</button>
+        <button class="btn btn-nuit magnet prog" id="btnConnexion" type="submit">
+          Se connecter
+        </button>
 
         <p class="privacy-note">
-          En continuant, tu acceptes les <a href="/conditions.html">conditions</a> et la
-          <a href="/confidentialite.html">politique de confidentialité</a>.
+          <button type="button" class="btn-lien" id="motDePasseOublie">
+            Mot de passe oublié ?
+          </button>
+        </p>
+
+        <p class="privacy-note">
+          Pas encore de compte ?
+          <button type="button" class="btn-lien" id="ouvrirInscription">Créer un compte</button>
+        </p>
+
+        <p class="privacy-note">
+          Tu possèdes déjà un ancien compte ?
+          <button type="button" class="btn-lien" id="ouvrirMigration">Récupérer mon compte</button>
         </p>
       </form>
 
-      <form class="trip-form" id="formCode" hidden novalidate>
+      <!-- INSCRIPTION -->
+      <form class="trip-form" id="formInscription" hidden novalidate>
         <div class="form-heading">
-          <span>Vérification</span>
-          <h2>Entre ton code</h2>
-          <p>Envoyé au <b id="telRappel"></b></p>
+          <span>Nouvel utilisateur</span>
+          <h2>Créer ton compte</h2>
+          <p>Renseigne tes informations pour rejoindre Taxi Alerte.</p>
         </div>
 
         <div class="form-field">
-          <label for="code">Code à 6 chiffres</label>
-          <input class="saisie code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
+          <label for="nomInscription">Nom</label>
+          <input class="saisie" id="nomInscription" maxlength="80"
+            autocomplete="family-name" placeholder="Ton nom" required>
         </div>
 
-        <button class="btn btn-nuit magnet prog" id="btnCode">Valider</button>
-        <button class="btn btn-fantome" type="button" id="changerTel">Changer de numéro</button>
+        <div class="form-field">
+          <label for="prenomInscription">Prénom</label>
+          <input class="saisie" id="prenomInscription" maxlength="80"
+            autocomplete="given-name" placeholder="Ton prénom" required>
+        </div>
+
+        <div class="form-field">
+          <label for="telInscription">Téléphone</label>
+          <input class="saisie" id="telInscription" type="tel"
+            inputmode="tel" autocomplete="tel"
+            placeholder="6XX XX XX XX" maxlength="20" required>
+        </div>
+
+        <div class="form-field">
+          <label for="mdpInscription">Mot de passe</label>
+          <input class="saisie" id="mdpInscription" type="password"
+            autocomplete="new-password" minlength="10" maxlength="128"
+            placeholder="10 caractères minimum" required>
+        </div>
+
+        <div class="form-field">
+          <label for="mdpConfirmation">Confirmer le mot de passe</label>
+          <input class="saisie" id="mdpConfirmation" type="password"
+            autocomplete="new-password" minlength="10" maxlength="128"
+            placeholder="Répète ton mot de passe" required>
+        </div>
+
+        <button class="btn btn-nuit" id="btnInscription" type="submit">
+          Créer mon compte
+        </button>
+
+        <button class="btn btn-fantome" type="button" id="retourConnexion1">
+          Retour à la connexion
+        </button>
       </form>
+
+      <!-- RÉCUPÉRATION D'UN ANCIEN COMPTE -->
+      <form class="trip-form" id="formMigration" hidden novalidate>
+        <div class="form-heading">
+          <span>Ancien utilisateur</span>
+          <h2>Récupérer ton compte</h2>
+          <p>Nous allons vérifier ton numéro avant de te permettre de créer un mot de passe.</p>
+        </div>
+
+        <div class="form-field">
+          <label for="telMigration">Numéro de téléphone</label>
+          <input class="saisie" id="telMigration" type="tel"
+            inputmode="tel" autocomplete="tel"
+            placeholder="6XX XX XX XX" maxlength="20" required>
+        </div>
+
+        <button class="btn btn-nuit" id="btnMigration" type="submit">
+          Recevoir le code SMS
+        </button>
+
+        <button class="btn btn-fantome" type="button" id="retourConnexion2">
+          Retour à la connexion
+        </button>
+      </form>
+
+      <!-- VALIDATION SMS -->
+      <form class="trip-form" id="formCodeAuth" hidden novalidate>
+        <div class="form-heading">
+          <span>Vérification du téléphone</span>
+          <h2>Entre ton code</h2>
+          <p>Code envoyé au <b id="telAuthRappel"></b></p>
+        </div>
+
+        <div class="form-field">
+          <label for="codeAuth">Code à 6 chiffres</label>
+          <input class="saisie code" id="codeAuth" type="text"
+            inputmode="numeric" autocomplete="one-time-code"
+            maxlength="6" placeholder="······" required>
+        </div>
+
+        <div class="form-field" id="champNouveauMdp" hidden>
+          <label for="mdpMigration">Créer ton mot de passe</label>
+          <input class="saisie" id="mdpMigration" type="password"
+            autocomplete="new-password" minlength="10" maxlength="128"
+            placeholder="10 caractères minimum">
+        </div>
+
+        <button class="btn btn-nuit" id="btnCodeAuth" type="submit">
+          Valider le code
+        </button>
+
+        <button class="btn btn-fantome" type="button" id="changerAuth">
+          Changer de numéro
+        </button>
+      </form>
+
     </div>
   </section>
+
 
   <section class="vue" id="depart">
     <div class="onboarding-grid">
@@ -338,12 +454,13 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="/config.js"></script>
-<script src="/vendor/jsQR.js" defer></script>
+<script src="/vendor/jsQR.js" de  fer></script>
 <script src="/session.js" defer></script>
 <script src="/ui.js" defer></script>
 <script src="/accueil.js" defer></script>
 <script src="/hero.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/auth.js" defer></script>
 
 </body>
 </html>
